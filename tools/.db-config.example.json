@@ -1,0 +1,4 @@
+{
+  "_comment": "이 파일을 .db-config.json 으로 복사하고 실제 값을 입력하세요. (.db-config.json 은 gitignore 적용됨)",
+  "ConnectionString": "Server=<DB_SERVER>;Database=appdb1;User Id=your_id;Password=your_pw;TrustServerCertificate=True;"
+}

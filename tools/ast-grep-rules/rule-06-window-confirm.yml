@@ -1,0 +1,44 @@
+id: tsx-window-confirm-hardcoded
+language: tsx
+severity: warning
+priority: 3
+kiLink: 없음 (core.md 모달/컨펌 규칙 관련)
+autoFix: false
+evidenceCount: 2건 (2026-04-17 TOBE 실증 — window.confirm 하드코드 한글 메시지 전달 케이스만 카운트)
+
+rule:
+  # window.confirm 에 문자열 리터럴이 직접 전달되는 케이스
+  # (getMsg('키') 전달은 이행 과정상 허용 — 아래 constraints 로 제외)
+  pattern: window.confirm($MSG)
+constraints:
+  $MSG:
+    regex: '["\u0027].*[가-힣].*["\u0027]'
+
+note: |
+  UI 컨펌은 표준 훅 useConfirm() 또는 viewConfirm(getMsg('키')) 을 사용한다.
+  window.confirm 은 브라우저 기본 UI 를 사용하므로 앱 디자인 일관성을 훼손.
+
+  근거:
+    - docs/migration-improvement 실증 (Agent 2, 2026-04-17)
+
+  대표 매치:
+    - VJD039.tsx:140      !window.confirm( ... 하드코드 한글 ... )
+    - SGF005_01.tsx:641   window.confirm('근로기간을 변경 하시겠습니까?')
+
+  제외 (정상):
+    - VJA006.tsx:221   window.confirm(getMsg('417'))  — 이미 getMsg 사용
+
+  개선 방향:
+    Before:  if (!window.confirm('저장하시겠습니까?')) return;
+    After:   const ok = await viewConfirm(getMsg('저장확인코드')); if (!ok) return;
+
+mcpEquivalent:
+  search:
+    language: tsx
+    pattern: window.confirm($MSG)
+    path: C:/AIWorkSpaces/Acme/LegacySolution2026/LegacySolution2026/80.Client
+
+grepFallback:
+  search:
+    pattern: "window\\.confirm\\(['\"][가-힣]"
+    glob: "*.tsx"

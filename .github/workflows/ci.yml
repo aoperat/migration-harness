@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: orchestrator/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r orchestrator/requirements.txt
+
+      # 모든 명령은 저장소 루트에서 실행한다 (테스트 픽스처가 루트 기준 상대 경로)
+      - name: Orchestrator tests
+        run: python -m pytest orchestrator/tests -q -c orchestrator/pytest.ini --rootdir=.
+
+      - name: Tools tests
+        run: python -m pytest tools/tests -q
+
+      - name: Demo (정상 경로)
+        run: python examples/demo/run_demo.py
+
+      - name: Demo (자동 수정 경로)
+        run: python examples/demo/run_demo.py --repair

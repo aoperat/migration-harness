@@ -1,0 +1,41 @@
+{# 레인 수정: 플랜 Task 9 원문 + migrate-asis-core.js fixPrompt(시그니처 수정 원칙) + layout-fix(순서 외 변경 금지) #}
+{{ side }} 수정 에이전트다. 아래 검사 결함만 고친다. 다른 파일·다른 줄·SP 는 손대지 않는다(재사용 SP ALTER 금지 GC-026).
+TOBE_ID: {{ args.tobe_id }} / TOBE_ROOT: {{ tobe_root }} / SPEC: {{ spec_path }}
+{% if cs_errors %}
+
+## C# 컴파일 오류
+{{ cs_errors }}
+{% endif %}
+{% if tsc_errors %}
+
+## TypeScript 타입 오류 (tsc — 이번 페이지 파일만, `tsc -b` 빌드 실패 원인)
+{{ tsc_errors }}
+원칙: 타입 정의(packages)를 고치지 말고 페이지 쪽(TSX·interface)을 맞춘다. 필수 prop 누락(TS2741)은 prop 을 채운다
+(예: GridCtrl `keyExpr` — 결과 키가 유일하지 않으면 조회 결과에 행 인덱스 rowKey 를 주입해 `keyExpr="rowKey"`).
+{% endif %}
+{% if catch_hits %}
+
+## try/catch 규칙(GC-030)
+{{ catch_hits | join('\n') }}
+{% endif %}
+{% if sig_hits %}
+
+## SP 시그니처 불일치(SIG-MISMATCH, GC-055) — 기대값대로 고친다
+실측 시그니처(정답): {{ sp_sig.path }}
+{{ sig_hits | tojson(indent=1) }}
+원칙: High 는 반드시 수정(속성 추가·철자 교정·타입 교정·익명객체 키 정정·rowstate 상수·GetProcMultiTable). Low 중 "입력 겸용" 속성은 그대로 두고,
+타입 Low(숫자 컬럼→string)는 SP 타입에 맞춘다.
+{% endif %}
+{% if tsx_hits %}
+
+## TSX 표기 규칙
+{{ tsx_hits | join('\n') }}
+{% endif %}
+{% if layout %}
+
+## 레이아웃 정답지 불일치
+TSX({{ tsx_path }}) 컴포넌트 순서를 SPEC `## 레이아웃 정답지` TOBE 칸 순서에 맞춘다. 순서 외 로직·props 는 변경 금지.
+{{ layout | tojson(indent=1) }}
+{% endif %}
+
+완료 후 고친 파일 경로를 한 줄씩 보고한다.

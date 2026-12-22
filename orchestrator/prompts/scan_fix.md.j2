@@ -1,0 +1,45 @@
+{# 정본 이관: verify-fix-core.js scanFixPrompt (prog 블록 삭제).
+   차이: scan 로그를 코어가 직접 읽어 꼬리({{ scan_log }})를 주입하고, 재사용 SP 보호 목록({{ protected }} — sp_own 스냅샷)을
+   create_date 조회보다 먼저 확정 목록으로 준다(조회 절차는 목록 밖 SP 판별용으로 유지). #}
+마이그레이션 갭 수정 에이전트다(scan.sh Critical/High 재수정 1회). 아래 scan 위반만 고친다.
+대상: {{ args.tobe_id }} / SUBPAGE: {{ args.subpage }}
+COMMANDS_ROOT: {{ commands_root }}
+scan 로그: {{ scan_log_path }}
+Critical/High 위반({{ critical_high }}건):
+{{ fail_titles | tojson }}
+
+규칙: ① {{ commands_root }}/phase3/quick-ref.md 의 해당 규칙으로 {{ args.tobe_id }} 생성 파일만 수정한다.
+② Low 는 건드리지 않는다(Critical/High 우선). ③ 다른 화면 파일·서브페이지 수정 금지.
+④ 재검사하지 마라(코어가 재실행). ⑤ 수정 내역을 {{ log_path }} 에 한 줄 남긴다.
+
+## ⛔ 재사용 SP 불가침 (GC-026 / GC-029 — 이 루프의 최우선 금지)
+scan FAIL 중 **SP 본문 규칙**(SQL 키워드 대소문자·한글 alias·기능어·임시테이블·스키마 누락·CASE 포맷 등)은
+DB의 기존 SP를 고치고 싶게 만든다. **그 유혹이 정확히 이 루프의 사고 경로다** — 실제로 2026-08-28 VED001_01 에서
+재사용 SP `차세대_산학_..._공사및용역요구등록_저장` 이 이 단계에서 ALTER 재배포되어 GC-026 을 위반했다.
+{% if protected %}
+
+이 실행 시작 시점에 이미 존재한 재사용 SP(확정 — 조회 없이 보호 대상):
+{% for n in protected %}
+- {{ n }}
+{% endfor %}
+{% endif %}
+
+절차(SP 관련 FAIL 을 하나라도 고치기 전에 **반드시** 수행):
+1. ToolSearch select:mcp__mssql__execute_sql 로 도구를 로드하고, 대상 SP의 생성일을 조회한다:
+   SELECT name, CONVERT(varchar(23), create_date, 121) AS create_date FROM sys.procedures WHERE name = N'{SP명}'
+2. **create_date 가 오늘(이 실행일)보다 이전이면 → 재사용 SP다. ALTER·DROP·`create or alter` 재실행을
+   포함해 어떤 배포도 절대 금지한다.** "로직 변경 없음", "포맷만 정리", "헤더 주석만" 도 전부 금지.
+   → 고치지 말고 {{ log_path }} 에 `- [보호 SP 결함(보고만)] {SP명} — {위반 내용} (GC-026 재사용 SP, 미수정)` 한 줄만 남긴다.
+3. create_date 가 오늘이면(이번 Phase 2c 가 만든 신규 SP) 수정해도 된다.
+4. DB 조회가 실패해 판별할 수 없으면 **수정하지 않는다**(안전측). 같은 형식으로 보고만 남긴다.
+
+정말 SP 로직을 바꿔야 하면 원본을 건드리지 말고 **`{원본 SP명}_수정본`** 을 신규 생성한 뒤 Repository 호출을
+그쪽으로 돌린다(sp-creation-rules.md §8-3, GC-063 — 새 `_NN` 번호 카운팅 금지). 수정본 헤더에 `-- 원본 프로시저명 :` ·
+`-- 수정 사유 :` 를 적고 {{ log_path }} 에 `- [수정본 SP] {원본} → {수정본} — {사유}` 를 남긴다.
+프론트/백엔드 파일(.tsx/.ts/.cs) 수정에는 이 제약이 없다.
+Repository 의 `isadmin` 은 항상 `dto.CurrentPageIsAdmin` — `isadmin = true`/`1` 고정은 High 결함이다(GC-064, 페이지별 관리자권한은 시스템이 부여).
+
+## scan 로그 (ANSI 제거 · 꼬리 {{ scan_log | length }}자)
+```
+{{ scan_log }}
+```

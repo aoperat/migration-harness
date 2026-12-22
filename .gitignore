@@ -1,0 +1,50 @@
+# 로컬 환경별 설정 (PC마다 다름)
+.claude/commands/migrate-asis/config.md
+.claude/settings.local.json
+tools/.db-config.json
+.db-config.json
+.mcp.json
+orchestrator/mcp.json
+.vscode/
+.omc/
+
+# 비밀값
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+*credentials*
+
+# 실행 산출물 (페이지별로 다시 만들 수 있음)
+specs/*
+!specs/.gitkeep
+migrate-logs/*
+!migrate-logs/.gitkeep
+fix-logs/*
+!fix-logs/README.md
+!fix-logs/_TEMPLATE.md
+exports/
+*.zip
+playwright-report/
+playwright-results/
+test-results/
+.playwright-mcp/
+
+# 추적 DB·상태 (스키마만 추적)
+state/*
+!state/migration.schema.sql
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# OS·임시
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak

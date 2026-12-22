@@ -1,0 +1,9 @@
+{# 정본 이관: verifier-core.js sprulesPrompt (prog 블록 삭제). agent sp-rules-checker.
+   ctx 키 — _verify_ctx 키 전부 + scan_log, code_check #}
+{% include "_verify_ctx.md.j2" %}
+
+위 TOBE SP 가 sp-creation-rules·sp-content-rules 를 따르는지 점검하라. scan.sh({{ scan_log }})가 정규식으로 1차 차단하는 항목
+(임시테이블·SF잔존·alias한글·스키마누락·키워드)은 scan 로그 신뢰하고 중복 생략. 정규식으로 못 잡는 맥락 규칙에 집중:
+명명 6세그먼트 적정성·기능어·@rowstate 분기수 판단·인덱싱·조회삭제분리/저장유지·JOIN·CASE 포맷·페이징·@id/@ip 자동주입.
+의미 동치는 보지 마라(sp-equivalence 담당). 기존 운영 SP 는 심각도 낮춰 권고. StructuredOutput(FINDINGS).
+{% include "_verify_codecheck.md.j2" %}

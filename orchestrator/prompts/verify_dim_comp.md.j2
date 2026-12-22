@@ -1,0 +1,8 @@
+{# 정본 이관: verifier-core.js compPrompt (prog 블록 삭제). agent component-standard-checker.
+   ctx 키 — _verify_ctx 키 전부 + tsx_dir(tsx_path 의 폴더), scan_log, code_check #}
+{% include "_verify_ctx.md.j2" %}
+
+대상 TSX 의 코드베이스 컴포넌트 표준 준수를 점검하라(scan.sh 가 못 잡는 맥락 위반: 컨트롤 종류·크기(width)·레이아웃·import 경로·prop 타입정합).
+같은 폴더({{ tsx_dir }})의 동작 중인 페이지 2~3개를 참조 표준으로 1:1 코드 인용 대조하라.
+정당한 예외(term_gb 분기 동적목록 등)는 findings 에서 제외하거나 Low 로. scan 로그: {{ scan_log }}. ASIS 동치는 보지 마라. StructuredOutput(FINDINGS).
+{% include "_verify_codecheck.md.j2" %}

@@ -1,0 +1,53 @@
+id: csharp-nonstandard-rowstate-value
+language: csharp
+severity: warning
+priority: 2
+kiLink: KI-006 (Rowstate 프로퍼티 누락) 관련
+autoFix: false
+evidenceCount: 20건 이상 (2026-04-17 TOBE 실증 — ECRE/BUDG 영역 다수)
+
+rule:
+  # rowstate 에 C/U/D/I/M 이외의 값이 문자열 리터럴로 할당되는 케이스
+  pattern: rowstate = $VALUE
+constraints:
+  $VALUE:
+    regex: '"[^CUDIMcudim]"'
+
+note: |
+  BaseDto.Rowstate 의 표준 값은 I/M/D (또는 레거시 C/U/D). 대소문자도 대문자 표준.
+  "A", "B", "E", "F", "G", "H", "W", "L", "Y" 등 도메인 특수 플래그가 사용되는 경우가
+  확인되나, 이는 SP 가 해당 값을 별도 의미로 처리하는 레거시 케이스일 수 있다.
+
+  warning 판정 — 자동 fix 금지. 건별 맥락 확인 필요:
+    (a) 정말 표준 C/U/D/I/M 로 대체 가능한가 (단순 오타/혼용)
+    (b) 도메인 커스텀 플래그인가 (SP 스펙 확인 필수)
+
+  근거:
+    - refs/known-issues.md KI-006 (Rowstate 누락)
+    - phase2b/rules/validation.md, refs/sp-content-rules.md (SaveType I/M/D)
+    - docs/migration-improvement 실증 (Agent 3, 2026-04-17) — 20+건 실존
+
+  대표 매치 (각 값별 1건):
+    - VDK004_01Repository.cs:24         rowstate = "A"
+    - VDK001_06Repository.cs:78         rowstate = "W"
+    - VDK001_05Repository.cs:78         rowstate = "G"
+    - VDK001_04Repository.cs:53         rowstate = "E"
+    - TCPOPSanchulGeungeo_01Repository.cs:28  rowstate = "L"
+    - SGF005Repository.cs:64            rowstate = "Y"
+    - TCA005Repository.cs:84            rowstate = "c"   ← 소문자 표준 이탈
+    - VJC001Repository.cs:86            rowstate = "E"
+
+  검토 우선순위: TCA005 의 소문자 "c"/"u" 는 단순 표준 이탈로 즉시 대문자 수정 권고.
+  나머지는 SP 스펙(차세대_... 프로시저) 정의를 확인한 후 판정.
+
+mcpEquivalent:
+  search:
+    language: csharp
+    pattern: rowstate = $VALUE
+    path: C:/AIWorkSpaces/Acme/LegacySolution2026/LegacySolution2026
+
+grepFallback:
+  search:
+    pattern: 'rowstate\\s*=\\s*"[^CUDIM]"'
+    glob: "*.cs"
+    note: "대문자만 필터. 소문자 검출은 추가 grep 필요."

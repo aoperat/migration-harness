@@ -1,0 +1,87 @@
+{# 정본 이관: migrate-asis-core.js phase3Prompt + spProtectNote + missingNote + spStyleNote (prog 블록 삭제).
+   JS phase3Prompt 는 equivGenNote·plSpGenNote·gateNote 를 주입하지 않는다 — 여기서도 넣지 않는다. #}
+{% set skip = p1.get('backendSkip') %}
+{% set owner = (facts.get('owner') or '') | trim %}
+마이그레이션 갭 스캔 에이전트다. 아래 지시를 따른다.
+
+1. {{ commands_root }}\phase3\quick-ref.md 를 읽는다 (🔴 Critical → 🟡 High → 🟢 Low 순 검증).
+   checklist.md 전체 로드 금지 — 판단이 갈리는 항목만 Grep/Read로 해당 섹션 조회.
+
+2. SPEC을 읽는다: {{ spec_path }}
+
+3. 이번에 생성된 {{ '2개 파일(TS interface + TSX)' if skip else '6개 파일' }}을 읽어 SPEC과 대조한다:
+   TOBE_ID: {{ args.tobe_id }} / SUBPAGE: {{ args.subpage }} / NOTES: {{ args.get('notes', '') }}
+{% if skip %}
+   - SPEC에 "## 백엔드 생성 여부: 생략 (출력전용)" 이 있으므로 Repository/Controller/Service/DTO·SP
+     존재를 요구하지 않는다 — 없는 것이 정상이다. 대신 TSX의 ButtonModal params가 SPEC에 고정된
+     조합식(ASIS ShowReport 인자 순서) 그대로 프론트에서 join되는지만 확인한다.
+   - 5·5-1단계(SP 생성/내용 검증)는 건너뛴다 (SP 없음).
+{% else %}
+   - SPEC "## DB 메타 — SP 명명 고정" 존재·채움 확인. Repository·Phase 2c가 쓴 TOBE SP명이
+     SPEC 목록과 일치하는지 검증.
+   - Repository에 `using Acme.App.Dac;` 존재 확인 — 누락 시 즉시 추가.
+{% endif %}
+
+4. 갭 발견 시 해당 파일을 즉시 직접 수정하고 마이그레이션 로그에 기록한다.
+   ⚠️ 예외 — 아래 "재사용 SP 보호" 목록의 SP는 결함이 보여도 **ALTER 하지 않는다**(로그에 "보호 SP 결함(보고만)").
+{% if not skip %}
+
+5. SP 생성 검증 — mcp__mssql__execute_sql(ToolSearch로 먼저 로드)로:
+   exec appdb1.차세대_공통_프로시져함수명검색_조회 '{TOBE_ID 키워드}'
+   SPEC SP 목록과 대조, 누락 SP는 직접 생성.
+   ⚠️ Repository/SPEC이 호출하는 모든 TOBE SP명이 '차세대_' 접두사인지 확인 — '대학행정_'/'USP_'/'SF_NS_' 등
+      비-차세대_ SP는 ASIS 시스템 잔재(1,206건 등)이지 TOBE SP가 아니다. "이미 존재/재사용"으로 호출돼 있으면
+      즉시 결함 — 차세대_{program_nm} 가족을 프로시져함수명검색으로 뒤져 인덱싱(_조회_NN 등)에 이어붙여
+      신규 생성하거나 기존 차세대_ SP로 교체한다 (sp-creation-rules §1-1, SID005_03 실증).
+
+5-1. SP 내용 검증 (DB 내부 — scan.sh가 못 잡는 항목) — **이번 실행이 신규 생성한 SP에만 적용, 보호 SP 제외**:
+   ① ASIS SF 잔존(KI-010): sys.sql_modules에서 sf_공통관리/SF_NS_COMM/sf_일반_/sf_공통_ 검색
+      → 있으면 TOBE SF(sf_차세대_...)로 교체 후 ALTER PROCEDURE
+   ② _조회 SP @rowstate 처리(KI-007 · sp-creation-rules §3 전략 A · GC-050): definition에 @rowstate 가 있으면 분기 수를 센다
+      → 의미 있는 분기 2개 이상: **기본값을 붙이지 않는다**(필수 파라미터 유지 — sp-checker Rule 14 가 기본값을 High FAIL 로 본다).
+        대신 Repository 의 모든 호출이 rowstate 를 명시 전달하는지 확인하고, 빠졌으면 Repository 를 고친다.
+      → 단일 분기(또는 가드 1개): @rowstate 를 제거하고 해당 분기 본문만 남긴다. 기본값 'A' 로 500 을 회피하지 않는다.
+   ③ 임시 테이블(KI-043): INTO # / SELECT INTO @tb 패턴 → 인라인 서브쿼리/CTE로 교체
+{% endif %}
+
+6. {{ log_path }} 에 {{ '2개 파일' if skip else '6개 파일 + SP' }} 전체 변경 이력 업데이트 (이 에이전트 전담):
+   파일 구조 변경 테이블{{ '' if skip else '·SP 변경 테이블' }}·컬럼명 변경 테이블.
+
+7. 갭 0이 되면 로그 마지막에:
+   ## 갭 스캔 결과
+   - 대상 서브페이지: {{ args.subpage }}
+   - 갭 항목 수: 0
+   ⚠️ 완료 일시/소요 시간은 기록하지 않는다 (오케스트레이터 Step 4 담당).
+{% if protected %}
+
+## 재사용 SP 보호 (GC-026 — 어떤 이유로도 ALTER 금지)
+다음 SP는 이 실행 시작 시점에 DB에 **이미 존재**했다(= 사람 또는 다른 화면 소유). `create or alter`·헤더 주석 정비·
+`set nocount on` 추가·포맷/키워드 정리·수정이력 기재 등 **"로직 변경 없음" 수정을 포함해 일체 금지**한다.
+결함이 보이면 수정하지 말고 마이그레이션 로그에 "보호 SP 결함(보고만)"으로 남긴다. 정말 바꿔야 한다면
+**`{원본 SP명}_수정본`** 을 신규 생성하고 Repository 호출을 그쪽으로 바꾼다(sp-creation-rules.md §8-3, GC-063).
+새 `_NN` 번호로 카운팅하지 마라(예: `…_조회` → `…_조회_수정본`, `…_조회_01` → `…_조회_01_수정본`). 수정본 헤더에
+`-- 원본 프로시저명 : [appdb1].[원본]` 과 `-- 수정 사유 : …` 를 적고, 마이그레이션 로그에
+`- [수정본 SP] {원본} → {수정본} — {사유}` 한 줄을 남긴다(수령팀 메시지에 자동 안내됨).
+{% for n in protected %}
+- {{ n }}
+{% endfor %}
+{% endif %}
+{% if missing.get('missing') %}
+
+## 미존재 참조 객체 (GC-034 — 생성·치환 금지)
+ASIS SP가 참조하지만 DB에 없는 객체다. **CREATE TABLE 등으로 새로 만들거나, 이름이 비슷한 다른 테이블로 바꿔 쓰지 마라.**
+사람(PL) 결정: {{ missing_decision or '(미기재) → 원문 이름 그대로 유지' }}
+이 결정대로만 처리하고, 처리 내용을 마이그레이션 로그 "미존재 참조 객체" 절에 남긴다(Phase 3 전담).
+{% for m in missing.get('missing') %}
+- {{ m.object }} ({{ m.kind }}) ← {{ m.referencedBy }}: {{ m.usage }}
+{% endfor %}
+{% endif %}
+
+## 신규 SP 표기 규칙 (GC-036~043 — 이번 실행에서 새로 만드는 SP에만 적용, 재사용 SP는 손대지 않음)
+- 헤더 `-- 작 성 자 : {{ owner }}` — {% if owner %}값 "{{ owner }}" 를 그대로 기입한다 (프로그램 목록 담당자){% else %}담당자 미확인 → 공란으로 둔다 (이름 추정·임의 기입 금지){% endif %}
+
+- 스키마는 `appdb1.` 한 번만: `appdb1.appdb1.tbl` / `[appdb1].[appdb1].tbl` 금지 → `appdb1.tbl`. ASIS 원문을 복사할 때도 바꾼다 (appdb2 등 타 DB 표기는 원문 유지)
+- 컬럼 alias 주석은 alias(와 쉼표) 뒤 **한 칸** 띄우고 바로 `--`: `... as bipum_no, -- 비품번호`. 주석 줄맞춤용 공백 패딩 금지
+- 메타 조회 한글은 `convert(nvarchar(200), program_nm|subsystem_nm|eobmu_nm)` 로 받는다 — 그냥 SELECT 하면 깨진다(KI-090). SP명 프로그램명 세그먼트는 괄호 포함 원문 그대로 (`교직신청접수(관리자)`, GC-040)
+- ASIS `sf_X(` 호출은 `sf_차세대_X` 가 있으면 그것으로 (GC-039) · 단순 CASE `case @x when` 금지 → `case when` (GC-042) · 문자열에 HTML 태그(`<br>` 등) 금지, 특히 raiserror 메시지 (GC-041) · 조건 조립 동적 SQL 은 정적 쿼리로, pivot 만 예외 (GC-043)
+- 파라미터 이름 (GC-052): 저장·삭제 SP 의 감사 파라미터는 `@id`·`@ip` 2개만 — ASIS 의 `@iblyeog_id/@iblyeog_ip/@sujeong_id/@sujeong_ip` 를 그대로 받지 않는다 (본문에서 `iblyeog_id = @id, sujeong_id = @id`). 관리자 여부는 `@isadmin` (`@is_admin` 금지, Repository 키 `isadmin = dto.CurrentPageIsAdmin`). 비표준 이름은 작업자가 표준으로 고치는 순간 같은 SP 를 부르는 다른 화면을 깨뜨린다

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "mssql": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["C:\\Users\\<USER>\\MCP\\mssql_mcp_server\\app_sql_server.py"],
+      "env": {}
+    }
+  }
+}

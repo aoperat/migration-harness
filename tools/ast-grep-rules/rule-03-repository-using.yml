@@ -1,0 +1,46 @@
+id: csharp-repository-missing-using
+language: csharp
+severity: error
+priority: 1
+kiLink: KI-004 (using Acme.App.Dac; 누락)
+autoFix: false
+evidenceCount: 0건 (2026-04-17 PoC — 500+ 파일 중 위반 0건, FP 2건은 타입 정의 파일)
+
+rule:
+  # 실제 TOBE 코드베이스 패턴에 맞춘 보정:
+  # 본 저장소의 Repository 는 `class XxxRepository : IXxxRepository` 꼴이며
+  # IDapperRepository 는 생성자 주입 (`private readonly IDapperRepository _dapRepo;`) 으로 사용.
+  # PoC 검증 결과 `: IDapperRepository` 상속은 기반 클래스(DapperRepository) 1건뿐.
+  # 따라서 검출은 (a) IDapperRepository 참조가 있는 Repository 파일 → (b) using 누락 확인 2단계로 수행.
+  pattern: |
+    private readonly IDapperRepository $FIELD;
+note: |
+  Repository.cs 는 IDapperRepository 를 사용한다면 `using Acme.App.Dac;` 가 반드시 있어야 한다.
+  누락 시 빌드 오류 `CS0246: 'IDapperRepository' 형식 또는 네임스페이스를 찾을 수 없습니다.` 발생.
+
+  현재 텍스트 룰 위치: .claude/commands/migrate-asis/refs/known-issues.md KI-004
+  KI 연결: KI-004 (using Acme.App.Dac; 누락)
+
+  PoC 보정 이력 (2026-04-17):
+  - 01-step1 예시 룰은 `public class $REPO : IDapperRepository` 였으나 이 패턴은
+    실제 코드베이스에서 1건 (기반 DapperRepository) 만 매치됨.
+  - 실제 마이그레이션 대상이 되는 Repository 들은 `: IDapperRepository` 로 상속하지 않고
+    생성자 주입으로 IDapperRepository 를 사용.
+  - 따라서 검출 로직을 수정: IDapperRepository 필드/인자 참조가 있는 파일 → Grep 2차로 using 검증.
+
+mcpEquivalent:
+  # 1) IDapperRepository 참조가 있는 Repository 파일 후보 수집
+  step1_search:
+    language: csharp
+    pattern: "private readonly IDapperRepository $FIELD;"
+    path: C:/AIWorkSpaces/Acme/LegacySolution2026/LegacySolution2026
+  # 2) 후보 각 파일에 Grep 으로 using 문 존재 여부 확인
+  step2_verify:
+    description: "step1 결과 파일 각각에 'using Acme.App.Dac;' 존재 여부 확인"
+    tool: Grep
+    pattern: "using Acme\\.App\\.Dac;"
+
+workaround:
+  note: |
+    ast-grep MCP 는 파일-범위 notHas 제약을 직접 지원하지 않으므로,
+    step1 검색 결과와 Grep 을 조합해 위반 목록을 만든다.

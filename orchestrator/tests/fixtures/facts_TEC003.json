@@ -1,0 +1,80 @@
+{
+ "_note": "반수작성 fixture. VPN 복구 후 python -I tools/facts-pack.py TEC003 CEB01S --json 으로 재생성",
+ "tobe_id": "TEC003",
+ "asis_id": "CEB01S",
+ "generated_at": "2026-11-04T11:50:57",
+ "program_list": {
+  "src": "exact",
+  "excel_modified": "2026-10-11",
+  "synced_at": "2026-11-02T17:42",
+  "tobe_sp": [
+   "차세대_일반_구매관리_공사및용역관리_공사및용역요구등록_조회",
+   "차세대_일반_구매관리_공사및용역관리_공사및용역요구등록_삭제"
+  ],
+  "asis_sp": [
+   "일반_구매관리_공사관리_공사요구정보_현황조회",
+   "일반_구매관리_공사관리_공사요구정보_저장",
+   "일반_구매관리_공사관리_공사요구정보_엑셀"
+  ],
+  "rows": [
+   {
+    "sheet": "차세대일반행정_구매관리",
+    "row": 91,
+    "mid": "구매관리",
+    "sub": "공사및용역관리",
+    "name": "공사(용역)요구등록",
+    "new_name": "공사및용역요구등록",
+    "asis_id": "CEB01S",
+    "asis_path": "/GEFF/PURC/B/",
+    "tobe_path": "/GEFF/PURC/C/"
+   }
+  ]
+ },
+ "owner": "개발자A",
+ "taa005m": [
+  {
+   "program_id": "TEC003",
+   "note": "hand-written"
+  }
+ ],
+ "naming": {
+  "system_nm": "일반행정",
+  "system_abbr": "GEFF",
+  "subsystem_nm": "구매관리",
+  "eobmu_nm": "공사및용역관리",
+  "program_nm": "공사및용역요구등록",
+  "prefix": "차세대_일반_구매관리_공사및용역관리_공사및용역요구등록",
+  "note": ""
+ },
+ "family_sps": [
+  {
+   "name": "차세대_일반_구매관리_공사및용역관리_공사및용역요구등록_조회",
+   "create_date": "2026-06-26",
+   "modify_date": "2026-06-26",
+   "asis_prev": "일반_구매관리_공사관리_공사요구정보_현황조회"
+  }
+ ],
+ "equiv": [
+  {
+   "asis_sp": "일반_구매관리_공사관리_공사요구정보_현황조회",
+   "tobe_sp": "차세대_일반_구매관리_공사및용역관리_공사및용역요구등록_조회",
+   "create_date": "2026-06-26"
+  }
+ ],
+ "pl_sp_exists": [
+  {
+   "name": "차세대_일반_구매관리_공사및용역관리_공사및용역요구등록_조회",
+   "exists": true,
+   "create_date": "2026-06-26",
+   "asis_prev": null
+  },
+  {
+   "name": "차세대_일반_구매관리_공사및용역관리_공사및용역요구등록_삭제",
+   "exists": true,
+   "create_date": "2026-06-26",
+   "asis_prev": null
+  }
+ ],
+ "warnings": [],
+ "db_ok": true
+}

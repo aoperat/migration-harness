@@ -1,0 +1,4 @@
+{
+  "_comment": "tools/.db-config.json 으로 복사해 실제 값을 넣는다 (gitignore 대상). 환경변수 APP_DB_SERVER/APP_DB_USER/APP_DB_PASSWORD/APP_DB_NAME 가 있으면 그쪽이 우선.",
+  "ConnectionString": "DRIVER={ODBC Driver 17 for SQL Server};Server=<DB_SERVER>;Database=appdb1;UID=<DB_USER>;PWD=<DB_PASSWORD>;TrustServerCertificate=yes;"
+}

@@ -1,0 +1,51 @@
+{# 정본 이관: verifier-core.js triagePrompt + listForTriage (prog 블록 삭제). general-purpose(=agent 없음) + opus.
+   ctx 키 — _verify_ctx 키 전부 + findings(confirmedFindings: severity·category·dim·title·detail·evidence 필수, asisLoc·tobeLoc 는 FINDINGS 에서 optional →
+   .get() 로 방어 — JS `${f.asisLoc || '-'}` 동치), auto_fix_low #}
+너는 마이그레이션 검증 결함의 **수정 가능성 분류자**다. 읽기 전용 — 파일을 수정하지 마라.
+아래 확정 결함들을 "이번 자동수정 패스에서 손대도 안전한가"로 분류한다.
+
+{% include "_verify_ctx.md.j2" %}
+
+결함 목록 (총 {{ findings | length }}건):
+{% for f in findings %}
+[{{ loop.index0 }}] ({{ f.severity }}/{{ f.category }}/{{ f.dim }}) {{ f.title }}
+    detail: {{ f.detail }}
+    근거: {{ f.evidence }}
+    위치: ASIS {{ f.get('asisLoc') or '-' }} → TOBE {{ f.get('tobeLoc') or '-' }}
+{% endfor %}
+
+판정 기준:
+· **fixable=true** — 수정 범위가 {{ args.tobe_id }} 산출물에 한정되고, ASIS 원본이라는 명확한 정답이 있어 업무 판단이 필요 없는 것.
+    - reasonCode='artifact' : Critical/High 산출물 결함(누락 기능·오변환·잘못된 파라미터·규칙 위반).
+      대상 범위 = TSX/TS/Dto/Repository/Service/Controller **+ 아래 두 가지도 포함한다**:
+        · **이번 마이그레이션이 신규 생성한 SP** — 위 "재사용 SP" 목록에 **없는** SP 본문은 수정 대상이다.
+          판별은 Resolve 가 이미 끝냈다(GC-026) — 다시 추정하지 말고 목록만 본다.
+          **목록에 없는 신규 SP 를 'protected' 로 밀어내지 마라** — 그러면 SP 결함이 영원히 방치된다.
+          반대로 **목록에 있는 재사용 SP 본문은 severity·내용 무관 무조건 fixable=false, reasonCode='protected'** 다.
+          헤더 주석 정비·set nocount on·포맷 정리처럼 "로직 변경 없음"이라도 예외 없다(수령팀 요청 2026-08-25).
+          재사용 SP 의 ASIS 동치 결함은 business 로 두고 reason 에 "`{원본}_수정본` 신규 생성 또는 사람 수정" 을 적는다(GC-063 — 새 _NN 번호 금지).
+        · **SPEC 문서의 stale·자기모순 문구** — 이미 해소된 유보("Step 6에서 재확인 필요" 등), 실제 적용 내역과 어긋난
+          금지 문구 등. SPEC 은 다음 실행·후속 verifier 의 입력이라 stale 하면 허위양성을 재생산한다.
+          단 **업무 내용·설계 판단을 바꾸는 SPEC 수정은 business** 로 분류한다(문구 정합화만 artifact).
+    - reasonCode='mechanical': Low 중 **기계적·저위험**인 것 — 문자열/표기 통일, 상수값 정정, 오타 등.
+      "고쳐도 다른 동작에 영향이 없음"이 자명한 것만.
+      ⚠️ **ASIS 에 없다는 이유만으로 제거 대상이라 판단하지 마라.** 코드베이스 규칙이 요구해서 추가된 항목
+      (예: TextCtrl maxLength — controls.md 가 필수 지정, scan.sh 가 누락을 FAIL 처리)은 규칙 준수의 결과이므로
+      'not-a-defect' 다. 제거하면 scan 이 다시 FAIL 난다. 판단 전 {{ commands_root }}/phase2b/rules/ 와 scan 규칙을 확인하라.
+· **fixable=false** — 아래 중 하나라도 해당하면 반드시 false:
+    - reasonCode='business'    : 업무 확인이 필요한 것(감사 컬럼 값 소스 변경, 데이터 소급 영향, ASIS 자체 버그 추정 등)
+    - reasonCode='protected'   : **재사용 SP 본문**(위 목록 — Resolve 확정, 추정 금지),
+                                 공유 부모/탭 호스트 파일, 공통 컴포넌트(packages/ui), 다른 화면 파일
+                                 — 이 페이지 밖으로 파급되는 모든 것. 파급 여부는 Grep 으로 **확인**하고 적어라(추정 금지).
+    - reasonCode='pipeline'    : 빌드·프로그램 등록·Playwright 등 **후속 Step 의 입력**(코드 수정 대상 아님)
+    - reasonCode='not-a-defect': "결함 아님, 차이 기록용" / 규칙 준수의 결과 / 가드 강화 방향
+    - reasonCode='ambiguous'   : 근거가 불충분해 무엇으로 고쳐야 할지 확정할 수 없는 것
+{% if not auto_fix_low %}
+
+· 이번 실행은 autoFixLow=false 다 — severity=Low 는 무조건 fixable=false 로 두고 reasonCode 는 실제 성격대로 채운다.
+
+{% endif %}
+· 애매하면 **false**(보수적). 자동수정은 되돌리기 비용이 있고, 놓친 건은 사람이 보고서로 본다.
+· fixable=true 면 targetFiles(전체경로)와 fixHint("X를 Y로")를 반드시 채운다. ASIS 원본을 직접 열어 정답값을 확인하고 적어라.
+
+입력 결함 **{{ findings | length }}건 전부**에 대해 index 0..{{ findings | length - 1 }} 를 빠짐없이 판정해 StructuredOutput(TRIAGE)으로만 보고한다.

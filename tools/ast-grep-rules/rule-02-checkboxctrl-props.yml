@@ -1,0 +1,52 @@
+id: tsx-checkboxctrl-wrong-props
+language: tsx
+severity: error
+priority: 1
+kiLink: 없음 (patterns.md:242~307)
+autoFix: true
+evidenceCount: 0건 (2026-04-17 PoC — 352건 사용 중 위반 0건, 전체 96.6% 정합)
+
+rule:
+  pattern: |
+    <CheckboxCtrl
+      label={$LABEL}
+      checked={$CHECKED}
+      onChange={$ONCHANGE}
+    />
+fix: |
+  <CheckboxCtrl
+    data={[{ code: 'Y', codeNm: $LABEL }]}
+    initialValues={$CHECKED ? ['Y'] : []}
+    onChange={(selected) => $ONCHANGE(selected.includes('Y'))}
+  />
+note: |
+  CheckboxCtrl 은 TOBE 전용 props(`data`, `initialValues`) 를 사용한다.
+  ASIS `asp:CheckBox` 를 마이그레이션할 때 native HTML props(`label`, `checked`) 로 잘못 출력되면
+  런타임에 `Cannot read properties of undefined (reading 'length')` 가 발생.
+
+  현재 텍스트 룰 위치: .claude/commands/migrate-asis/refs/patterns.md:242~307
+  KI 연결: 없음 (생성 직후 자동 치환으로 사전 차단)
+
+  Before (crash):
+    <CheckboxCtrl label="급여공제" checked={formData.geubyeoYn === 'Y'} onChange={(c) => setX(c)} />
+
+  After (자동 치환):
+    <CheckboxCtrl
+      data={[{ code: 'Y', codeNm: '급여공제' }]}
+      initialValues={formData.geubyeoYn === 'Y' ? ['Y'] : []}
+      onChange={(selected) => setX(selected.includes('Y'))}
+    />
+
+mcpEquivalent:
+  search:
+    language: tsx
+    pattern: "<CheckboxCtrl label={$LABEL} checked={$CHECKED} onChange={$ONCHANGE} />"
+    path: C:/AIWorkSpaces/Acme/LegacySolution2026/LegacySolution2026/80.Client
+  replace:
+    dryRun: true
+    replacement: |
+      <CheckboxCtrl
+        data={[{ code: 'Y', codeNm: $LABEL }]}
+        initialValues={$CHECKED ? ['Y'] : []}
+        onChange={(selected) => $ONCHANGE(selected.includes('Y'))}
+      />

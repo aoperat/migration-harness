@@ -1,0 +1,51 @@
+{
+ "tobe_id": "X",
+ "generated_at": "2026-11-04T12:00:00",
+ "sps": [
+  {
+   "name": "차세대_일반_구매관리_X_조회",
+   "exists": true,
+   "params": [
+    {"name": "@yy", "type": "varchar", "max_length": 4, "output": false, "has_default": false, "null_guarded": false},
+    {"name": "@gubun", "type": "varchar", "max_length": 10, "output": false, "has_default": true, "null_guarded": true},
+    {"name": "@id", "type": "varchar", "max_length": 20, "output": false, "has_default": true, "null_guarded": false}
+   ],
+   "columns": [
+    {"name": "yy", "type": "varchar", "nullable": false},
+    {"name": "gubun_nm", "type": "nvarchar", "nullable": true},
+    {"name": "geumaek", "type": "numeric", "nullable": true}
+   ],
+   "columns_source": "describe",
+   "uncertain": false,
+   "describe_error": "",
+   "selectCount": 2,
+   "multiResult": true,
+   "rowstates": [],
+   "smells": [{"kind": "date-truncate", "where": "v.ackdate", "detail": "v.ackdate: 표시 char(8) vs 조건 replace — 실데이터 형식 확인", "severity": "check"}],
+   "create_date": "2026-11-01 10:00:00.000",
+   "modify_date": "2026-11-01 10:00:00.000"
+  },
+  {
+   "name": "차세대_일반_구매관리_X_저장",
+   "exists": true,
+   "params": [
+    {"name": "@rowstate", "type": "varchar", "max_length": 10, "output": false, "has_default": false, "null_guarded": false},
+    {"name": "@id", "type": "varchar", "max_length": 20, "output": false, "has_default": false, "null_guarded": false},
+    {"name": "@ip", "type": "varchar", "max_length": 50, "output": false, "has_default": true, "null_guarded": true}
+   ],
+   "columns": [
+    {"name": "result_cd", "type": "varchar", "nullable": true},
+    {"name": "result_msg", "type": "nvarchar", "nullable": true},
+    {"name": "seq", "type": "int", "nullable": true}
+   ],
+   "columns_source": "regex",
+   "uncertain": true,
+   "describe_error": "Invalid object name '#tmp'.",
+   "selectCount": 1,
+   "multiResult": false,
+   "rowstates": ["insert", "update", "delete"],
+   "create_date": "2026-11-01 10:05:00.000",
+   "modify_date": "2026-11-01 10:05:00.000"
+  }
+ ]
+}

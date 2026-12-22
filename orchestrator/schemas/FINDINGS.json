@@ -1,0 +1,79 @@
+{
+  "type": "object",
+  "required": [
+    "verdict",
+    "critical",
+    "high",
+    "low",
+    "summary",
+    "findings"
+  ],
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL"
+      ]
+    },
+    "critical": {
+      "type": "integer"
+    },
+    "high": {
+      "type": "integer"
+    },
+    "low": {
+      "type": "integer"
+    },
+    "summary": {
+      "type": "string",
+      "description": "첫 줄 요약 (총 N건 / Critical·High·Low 분포)"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "category",
+          "severity",
+          "title",
+          "detail",
+          "evidence"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "누락/오변환/검증부재/규칙위반/순서위반/표준위반/SP오지목 등"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "Critical",
+              "High",
+              "Low"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "asisLoc": {
+            "type": "string",
+            "description": "ASIS 위치(파일·줄·SP). 해당없으면 빈 문자열"
+          },
+          "tobeLoc": {
+            "type": "string",
+            "description": "TOBE 위치(파일·줄·SP). 해당없으면 빈 문자열"
+          },
+          "detail": {
+            "type": "string",
+            "description": "결함 내용"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "ASIS↔TOBE 코드/SQL 인용 근거. \"느낌\" 금지"
+          }
+        }
+      }
+    }
+  }
+}

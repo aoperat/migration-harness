@@ -1,0 +1,69 @@
+SPEC 사전 게이트 검증이다. 생성(Phase 2) 전에 SPEC이 ASIS를 충실·정확히 반영했는지 점검하라.
+TOBE_ID: {{ args.tobe_id }}
+SUBPAGE: {{ args.subpage }}
+ASIS 원본: {{ p1.asisFile }} / {{ p1.asisFile }}.cs / .designer.cs
+SPEC: {{ spec_path }}
+확정 TOBE SP명: {{ (p1.spNames or []) | join(', ') or '없음' }}
+known-issues: {{ commands_root }}/refs/known-issues.md
+  ⚠️ 126KB 대용량 — 통독(전체 Read) 금지. 의심 항목의 키워드로 Grep 하거나
+  sqlite3 "{{ db_path }}" "SELECT ki_no,title,prevention_rule FROM known_issues WHERE keywords LIKE '%키워드%' AND status='active'" 로만 조회한다.
+DB_PATH(sqlite): {{ db_path }}
+
+축 A(ASIS↔SPEC 누락·오단정)와 축 B(확정 TOBE SP 본문 의미 동치 사전점검)에 집중하라.
+SPEC `## 레이아웃 정답지` 표가 있으면 축 C(ASIS 마크업 순서·rowspan 충실성)도 점검하라.
+축 D(GC-033 — 권한·사용자조건 분기): ASIS의 COMMCookies.APP_*·IsAdmin·IsYesanAdmin 분기가 SPEC
+`### 권한·사용자조건 분기표`에 빠짐없이 한 행씩 있는지(Phase1 보고: ASIS {{ p1.userCondCount if p1.userCondCount is not none else '?' }}건 / SPEC {{ p1.userCondRows if p1.userCondRows is not none else '?' }}행),
+각 행의 TOBE 조건이 올바른 세그먼트인지(APP_EobmuBuCd→hagbu2, APP_EobmuSosogCd→sosog2, APP_EobmuCheoCd→daehag2 —
+user.eobmuSosog 합본 문자열 비교는 Critical), Visible/Enabled·else 분기·코드 목록이 원문과 같은지 대조하라.
+누락 행은 Critical(권한 버튼이 전원 노출 또는 전원 미노출이 됨)로 보고하라.
+SPEC이 "없음/미사용"이라 단정한 조건·필터·파라미터를 ASIS 원본과 교차하고,
+확정 TOBE SP 본문을 mssql로 조회해 @str 필드수·파라미터·필터·원천이 이 화면용인지 확인하라.
+SPEC·코드·SP를 수정하지 마라. 결함별 severity·근거·SPEC 수정 권고를 StructuredOutput으로 보고하라.
+{% if equiv.same or equiv.cross %}
+
+축 E(GC-053 — 등가 SP): 같은 ASIS SP 를 이미 TOBE 로 옮긴 SP 가 DB 에 있다 (헤더 `이전 프로시저명` 실측).
+{% if equiv.same %}
+[같은 가족 — SPEC 이 같은 이름 가족의 SP 를 또 만들려 함]
+{% for x in equiv.same %}
+- ASIS {{ x.asisSp }} → 기존 {{ x.tobeSp }} ({{ x.createDate }}) / SPEC 계획 {{ x.plannedSp }}
+{% endfor %}
+각 쌍마다 기존 SP 본문을 mssql 로 조회해 이번 화면이 쓰는 ASIS 분기·파라미터·결과 컬럼과 같은지 본다.
+같으면 **Critical** "기존 SP 재사용 — 같은 목적의 _NN 사본 생성 금지(VCB005 실증)" 로 보고하고 권고에 재사용할 SP명을 적는다.
+다른 분기(같은 ASIS SP 의 다른 rowstate 분기 등)면 결함이 아니다 — 단 SPEC SP 목록에 "기존 X 와 다른 분기: 사유" 한 줄이 없으면 Low.
+SPEC 에 이미 사유가 적혀 있으면 통과.
+{% endif %}
+{% if equiv.cross %}
+[다른 프로그램 — 참고]
+{% for x in equiv.cross[:15] %}
+- ASIS {{ x.asisSp }} → {{ x.tobeSp }} ({{ x.createDate }})
+{% endfor %}
+{% if equiv.cross | length > 15 %}
+- … 외 {{ equiv.cross | length - 15 }}건
+{% endif %}
+SP명에 프로그램명을 넣는 명명 규칙상 프로그램별 사본이 관례다 — 결함으로 보지 않는다. 다만 이번 화면이 위 SP 의
+프로그램에 딸린 팝업·서브 화면이거나 본문이 그대로 같아 보이면 Low 로 "재사용 검토" 를 남긴다.
+{% endif %}
+{% endif %}
+{% if pl_sp.notInList %}
+
+축 F(GC-054 — 프로그램 목록 SP 정답지): PL 이 엑셀 'TO-BE프로시저명' 에 이 화면의 SP명을 확정해 두었는데 SPEC 이 다른 이름을 계획했다.
+목록(정답): {{ (pl_sp.names or []) | join(' · ') }}
+목록에 없는 SPEC 계획 SP: {{ pl_sp.notInList | join(' · ') }}
+각 SP 에 대해 — 목록에 같은 기능어(조회/저장/삭제/엑셀/출력)의 SP 가 있으면 **Critical** "프로그램 목록 SP명으로 정정 — {목록 이름}"
+(접두 일반행정→일반, "(신)" 유무, _NN 사본, 괄호 원문 등 이름 변형은 전부 이 경우 — 작업자가 되돌리는 수정 1위).
+목록에 대응 기능어가 없고 SPEC 에 "목록 외 추가: 사유" 가 있으면 통과, 사유가 없으면 High.
+엑셀 쪽 오타·오매핑이 의심돼 SPEC 을 정정하지 않는 경우 severity=High, title 은 `PL_CONFLICT: ` 로 시작한다.
+{% endif %}
+{% if p1.checklistMissing is defined and p1.checklistMissing %}
+
+축 G(ASIS 구조 체크리스트 — 코드 추출 중 SPEC 에 근거가 없는 항목): 아래 항목은 ASIS .aspx/.aspx.cs 정규식 추출로 나왔는데
+SPEC 에서 키워드(| 는 대안, 대소문자 구분)를 찾지 못했다. 각 항목을 ASIS 원문({{ p1.asisFile }} / .cs)과 직접 대조하라.
+{% for c in p1.checklistMissing %}
+- [{{ c.id }}] {{ c.text }} (키워드: {{ (c.keywords or []) | join(', ') }})
+{% endfor %}
+(a) ASIS 원문에 실제로 있는데 SPEC 이 다루지 않았으면 결함이다 — 화면 동작·데이터 결과가 달라지는 항목(이벤트 미배선,
+    자동조회, SP 파라미터 출처, 그리드 컬럼 누락, 기간 보정 규약, 사용자조건 분기)은 Critical, 표시·형식 차이
+    (페이징·시간 리터럴·라벨)는 High 로 보고하고 title 에 항목 id 를, 권고에 SPEC 에 추가할 문장을 적는다.
+(b) 정규식 오탐(원문에 그런 구조가 없거나 다른 곳에서 이미 처리됨)이면 결함으로 세지 말고, findings 에 severity=Low,
+    title `체크리스트 오탐: {id}` 로 무시 사유를 한 줄 남긴다.
+{% endif %}

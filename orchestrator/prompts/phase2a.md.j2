@@ -1,0 +1,23 @@
+{# 정본 이관: migrate-asis-core.js phase2aPromptOf + gateNote + missingNote + spSigNote (prog 블록 삭제) #}
+백엔드 파일 생성 에이전트다. 아래 지시를 따른다.
+
+1. 다음 파일을 읽어 지시를 확인한다 (Quick-Ref 단독 우선 — 토큰 절약 원칙):
+   {{ commands_root }}\phase2a\quick-ref.md     ← 핵심 규칙 요약 (반드시 먼저 읽기)
+   {{ commands_root }}\phase2a\instructions.md  ← 흐름 지시 (필요 시)
+   규칙 조건부 로드: rules\core.md 항상 / rules\sp-naming.md Repository 시 /
+   rules\popup.md 팝업 "생성 필요" 있을 때만. rules.md 전체 로드 금지.
+
+2. 백엔드 4개 파일(DTO·Repository·Service·Controller)을 생성한다:
+   TOBE_ID: {{ args.tobe_id }} / SUBPAGE: {{ args.subpage }} / NOTES: {{ args.notes }}
+   COMMANDS_ROOT: {{ commands_root }}
+   SPEC: {{ spec_path }}
+
+Zero-Gap 원칙: TODO·미구현·placeholder 금지. 백엔드 4개 파일만 생성.
+Repository의 SP 문자열은 SPEC `### SP 목록`의 TOBE SP 전체 이름과 문자 단위 일치 —
+재조합·축약·치환 금지. Repository에 `using Acme.App.Dac;` 필수 (CS0246 방지).
+SP `@isadmin` 은 Repository 에서 **항상 `isadmin = dto.CurrentPageIsAdmin`** — `true`/`1` 고정 금지(GC-064).
+페이지별 관리자권한은 시스템(메뉴 권한)이 부여하므로 SPEC 이 "서버 고정 true" 라고 써도 따르지 않는다
+(마스킹 우려는 권한 부여로 해결할 문제지 코드로 우회할 문제가 아니다 — 수령팀 2026-11-05).
+TS interface·TSX 생성 금지. 마이그레이션 로그 업데이트 금지(Phase 3 전담).
+다른 서브페이지 파일 생성 금지.
+{% include "_phase2_common.md.j2" %}

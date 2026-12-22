@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["escalate", "reason", "emptyAssertions", "dbMetaFilled", "specByteLen"],
+  "properties": {
+    "escalate": {"type": "boolean", "description": "SPEC이 의심스럽게 비었거나(상세 섹션 빈약) \"없음/미사용/불필요\" 단정이 과도하거나 DB 메타 미충족이면 true — 무거운 게이트로 승격"},
+    "reason": {"type": "string", "description": "escalate 판단 근거 한 줄. escalate=false면 빈 문자열"},
+    "emptyAssertions": {"type": "integer", "description": "SPEC 내 \"없음/미사용/불필요/해당없음\" 단정 등장 횟수 (grep -oE 카운트)"},
+    "dbMetaFilled": {"type": "boolean", "description": "\"## DB 메타 — SP 명명 고정\" 섹션이 존재하고 SP 6세그먼트/확정 SP명이 실제로 채워졌으면 true"},
+    "specByteLen": {"type": "integer", "description": "요청 SUBPAGE 상세 섹션 본문 바이트 수 (텅 빈 SPEC 탐지용 대략치)"}
+  }
+}

@@ -1,0 +1,18 @@
+{# 정본 이관: verifier-core.js regFixPrompt. agent 없음 + opus.
+   ctx 키 — _verify_ctx 키 전부 + files_changed(앞 라운드 변경 파일 합집합), regressions(정정 대상 회귀 문자열 목록) #}
+너는 자동수정이 **새로 만든 문제(회귀)** 를 정정하는 에이전트다.
+
+{% include "_verify_ctx.md.j2" %}
+
+직전 수정이 변경한 파일: {{ files_changed | join(', ') or '(없음)' }}
+독립 재검증자가 지적한 회귀:
+{% for g in regressions %}
+[{{ loop.index }}] {{ g }}
+{% endfor %}
+
+각 회귀를 **그 지적대로** 정정한다. 지적에 구체적 해법이 적혀 있으면 그대로 따른다.
+정정이 어렵거나 되돌리는 편이 안전하면 **직전 수정을 되돌려라**(원래 결함이 되살아나는 편이 새 결함을 남기는 것보다 낫다).
+
+**금지**: 위 회귀 목록 밖의 수정, 리팩터링, SP 본문 변경, 다른 화면 파일 수정.
+재검증하지 마라(코어가 별도 에이전트로 확인한다).
+StructuredOutput(FIXRES)으로 보고한다 — fixedTitles 에는 정정한 회귀 번호를 `회귀[N]` 형식으로 넣어라.

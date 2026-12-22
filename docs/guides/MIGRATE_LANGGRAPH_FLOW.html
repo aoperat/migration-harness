@@ -1,0 +1,626 @@
+<meta charset="utf-8">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>마이그레이션 LangGraph 흐름</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* 레이아웃: 구간마다 한 행 — 왼쪽은 아래로 이어지는 StateGraph(노드·엣지·조건부 엣지), 오른쪽은 그 구간의 노드/State/라우터 설명 */
+:root{
+  --bg:#f5f6f9; --rail:#e9ecf2; --card:#ffffff; --ink:#1a2030; --muted:#5a6375; --line:#b9c1d0; --hair:#d9dee8;
+  --node:#ffffff; --node-b:#6f7a8f;
+  --ai:#3346c9; --ai-bg:#e6e9ff;
+  --human:#a85a00; --human-bg:#ffefcf;
+  --cond:#b3246f; --state:#0d7460; --state-bg:#dff3ee;
+  --hl:#ffd84d;
+  --sans:"IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","D2Coding",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#11141b; --rail:#171b25; --card:#1c212d; --ink:#e7eaf1; --muted:#9aa3b6; --line:#4a5368; --hair:#2b3242;
+  --node:#1f2531; --node-b:#8a95ab;
+  --ai:#a3afff; --ai-bg:#232a57;
+  --human:#f2b55c; --human-bg:#3b2c10;
+  --cond:#ff8fc4; --state:#5fd6bd; --state-bg:#11342d;
+  --hl:#8a6d00; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#11141b; --rail:#171b25; --card:#1c212d; --ink:#e7eaf1; --muted:#9aa3b6; --line:#4a5368; --hair:#2b3242;
+  --node:#1f2531; --node-b:#8a95ab;
+  --ai:#a3afff; --ai-bg:#232a57;
+  --human:#f2b55c; --human-bg:#3b2c10;
+  --cond:#ff8fc4; --state:#5fd6bd; --state-bg:#11342d;
+  --hl:#8a6d00; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-block:36px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+code,.mono{font-family:var(--mono);font-size:.88em}
+
+header h1{font-size:30px;line-height:1.25;margin:0 0 8px;font-weight:700}
+header p.lead{max-width:68ch;margin:0 0 22px;color:var(--muted)}
+
+/* 네 부품 */
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0 0 22px}
+.part{border-top:2px solid var(--ink);padding-top:10px;min-width:0}
+.part h3{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.part p{margin:0;font-size:13.5px;color:var(--muted)}
+.part code{color:var(--ink)}
+.sw{display:inline-block;flex:none}
+.sw.state{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--state);background:var(--state-bg);border-radius:4px;padding:0 6px}
+.sw.node{width:34px;height:16px;border:1.5px solid var(--node-b);border-radius:5px;background:var(--node)}
+.sw svg{display:block}
+
+/* State 표 */
+.statebox{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:16px 18px;margin:0 0 14px}
+.statebox h2{font-size:17px;margin:0 0 4px}
+.statebox > p{margin:0 0 12px;font-size:13.5px;color:var(--muted);max-width:90ch}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 22px}
+.sgrid div{min-width:0;font-size:13px}
+.sgrid b{display:block;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.03em;margin-bottom:2px}
+.k{font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--state);background:var(--state-bg);border-radius:4px;padding:0 5px;margin:0 2px 3px 0;display:inline-block;overflow-wrap:anywhere}
+.k.add{outline:1px dashed var(--state);outline-offset:-1px}
+.reducers{margin:12px 0 0;font-size:13px;color:var(--muted)}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:12.5px;color:var(--muted);padding:10px 0;margin-bottom:24px;border-bottom:1px solid var(--hair)}
+.legend div{display:flex;align-items:center;gap:6px}
+.chip{font-family:var(--mono);font-size:11px;font-weight:600;padding:1px 8px;border-radius:6px;border:1.5px solid var(--node-b);background:var(--node);color:var(--ink)}
+.chip.ai{border-color:var(--ai);background:var(--ai-bg)}
+.chip.human{border-color:var(--human);background:var(--human-bg);border-radius:999px}
+.chip.pass{border-style:dashed;background:transparent;color:var(--muted)}
+.chip.ref{border:1px dashed var(--line);background:transparent;color:var(--muted);font-weight:400}
+
+/* 구간 행 */
+.stage{display:grid;grid-template-columns:minmax(0,504px) minmax(0,1fr)}
+.flow{background:var(--rail);padding:0 12px;min-width:0;overflow-x:auto}
+.stage:first-of-type .flow{border-radius:14px 14px 0 0}
+.stage:last-of-type .flow{border-radius:0 0 14px 14px}
+.flow svg{display:block;width:480px;max-width:none;margin:0 auto}
+.note{padding:0 0 30px 32px;min-width:0}
+.stage + .stage .note{border-top:1px solid var(--hair);padding-top:20px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.note h2{font-size:20px;margin:2px 0 6px;line-height:1.3;font-weight:700}
+.note > p{margin:0 0 12px;max-width:64ch;font-size:14.5px}
+.note h4{font-size:12px;letter-spacing:.06em;color:var(--muted);margin:16px 0 6px;font-weight:600;display:flex;align-items:center;gap:8px}
+.note dl{margin:0;display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:6px 14px;font-size:14px}
+.note dt{font-family:var(--mono);font-size:12.5px;font-weight:600;padding:1px 6px;border-radius:5px;align-self:start;margin-top:2px;
+  overflow-wrap:anywhere;border-left:3px solid var(--node-b)}
+.note dt.ai{border-left-color:var(--ai)} .note dt.human{border-left-color:var(--human)}
+.note dd{margin:0}
+.note dd .w{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--hair);vertical-align:top}
+th{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.04em}
+td:first-child{font-family:var(--mono);font-size:12px;font-weight:600;white-space:nowrap;color:var(--cond)}
+td b{font-family:var(--mono);font-size:12px;font-weight:600}
+.edges{font-family:var(--mono);font-size:12.5px;margin:0;color:var(--ink);overflow-wrap:anywhere}
+.aside{margin:14px 0 0;padding:9px 14px;background:var(--card);border:1px solid var(--hair);border-radius:8px;font-size:13.5px;max-width:66ch}
+
+/* SVG */
+.nd rect{fill:var(--node);stroke:var(--node-b);stroke-width:1.5}
+.nd text{font-family:var(--mono);font-size:11.5px;font-weight:600;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.nd.ai rect{fill:var(--ai-bg);stroke:var(--ai)}
+.nd.human rect{fill:var(--human-bg);stroke:var(--human)}
+.nd.pass rect{fill:none;stroke-dasharray:4 3}
+.nd.pass text{font-weight:500;fill:var(--muted)}
+.nd.term rect{fill:var(--ink);stroke:var(--ink)}
+.nd.term text{fill:var(--bg)}
+.nd.ref rect{fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+.nd.ref text{font-size:10.5px;font-weight:400;fill:var(--muted)}
+.nd{cursor:default;outline:none}
+.nd.hot rect,.nd:focus-visible rect{stroke-width:3;filter:drop-shadow(0 0 0 var(--hl)) drop-shadow(0 0 3px var(--hl))}
+dt.hot{box-shadow:0 0 0 2px var(--hl)}
+.e{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round}
+.e.c{stroke:var(--cond);stroke-dasharray:5 3.5}
+.mk-s{fill:var(--ink)} .mk-c{fill:var(--cond)}
+.el{font-family:var(--sans);font-size:10.5px;fill:var(--cond);paint-order:stroke;stroke:var(--rail);stroke-width:4px;stroke-linejoin:round;dominant-baseline:central}
+
+.after{margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.after h2{font-size:18px;margin:0 0 6px}
+.after p{margin:0 0 8px;color:var(--muted);font-size:13.5px}
+.after td:first-child{color:var(--ink)}
+footer{margin-top:32px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--hair);padding-top:12px}
+
+@media (max-width:980px){
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .flow,.stage:first-of-type .flow,.stage:last-of-type .flow{border-radius:12px}
+  .note,.stage + .stage .note{padding:16px 0 28px;border-top:0}
+  .parts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sgrid,.after{grid-template-columns:minmax(0,1fr)}
+  header h1{font-size:25px}
+}
+@media (max-width:520px){
+  .parts{grid-template-columns:minmax(0,1fr)}
+  .note dl{grid-template-columns:minmax(0,1fr);gap:2px 0}
+  .note dd{margin-bottom:8px}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="mk-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-s" d="M0 0L10 5L0 10z"/></marker>
+  <marker id="mk-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-c" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+
+<div class="wrap">
+<header>
+  <h1>마이그레이션 LangGraph 흐름</h1>
+  <p class="lead"><code>/migrate-asis-lg</code> 는 <code>StateGraph(MigrationState)</code> 하나다. 노드 58개가 State 를 읽고 쓰며, 엣지와 조건부 엣지가 다음 노드를 정한다. 왼쪽은 그 그래프를 위에서 아래로 그린 것, 오른쪽은 구간별 노드·State·라우터 설명이다.</p>
+
+  <div class="parts">
+    <div class="part"><h3><span class="sw state">State</span> 상태</h3>
+      <p>그래프 전체가 공유하는 <code>MigrationState</code>(TypedDict). 노드가 끝날 때마다 체크포인트에 저장되어, 멈추거나 실패해도 그 자리부터 이어 돈다.</p></div>
+    <div class="part"><h3><span class="sw node"></span> Node 노드</h3>
+      <p><code>(state) → dict</code> 함수. State 를 읽어 일을 하고, 바뀐 키만 돌려준다. 코드만 실행하는 노드와 AI 에이전트를 부르는 노드가 있다.</p></div>
+    <div class="part"><h3><span class="sw"><svg width="40" height="12"><path class="e" d="M1 6H38" marker-end="url(#mk-s)"/></svg></span> Edge 엣지</h3>
+      <p><code>add_edge(a, b)</code>. a 가 끝나면 조건 없이 항상 b 로 간다.</p></div>
+    <div class="part"><h3><span class="sw"><svg width="40" height="12"><path class="e c" d="M1 6H38" marker-end="url(#mk-c)"/></svg></span> Conditional edge</h3>
+      <p><code>add_conditional_edges(a, router, …)</code>. 라우터 함수가 State 를 보고 다음 노드 이름을 돌려준다. 분기·반복·중단이 모두 이것이다.</p></div>
+  </div>
+
+  <div class="statebox">
+    <h2>State — <span class="mono">MigrationState</span></h2>
+    <p>노드는 이 키들로만 서로 정보를 넘긴다. 각 구간 설명의 "쓰는 State" 가 여기 키를 가리킨다.</p>
+    <div class="sgrid">
+      <div><b>입력 · 진행</b><span class="k">args</span><span class="k">flags</span><span class="k">status</span><span class="k">block_reason</span><span class="k add">warnings</span><span class="k add">metrics</span><span class="k add">fix_rounds</span></div>
+      <div><b>분석</b><span class="k">facts</span><span class="k">asis_model</span><span class="k">p1</span><span class="k">pl_sp</span><span class="k">equiv</span></div>
+      <div><b>SPEC 게이트</b><span class="k">missing_pre</span><span class="k">gate_lite</span><span class="k">gate</span><span class="k">missing_ack</span><span class="k">gate_overridden</span><span class="k">pl_conflict_override</span></div>
+      <div><b>SP</b><span class="k">sp_own</span><span class="k">sp_check</span><span class="k">sp_sig</span><span class="k">sp_protect</span><span class="k">sp_exec</span></div>
+      <div><b>백엔드 · 프론트</b><span class="k add">phase2</span><span class="k add">check_a</span><span class="k add">check_b</span><span class="k add">sig_all</span></div>
+      <div><b>Phase 3 · 검증 · 후속</b><span class="k">p3</span><span class="k">scan</span><span class="k">missing_post</span><span class="k">reach</span><span class="k add">verifier_dims</span><span class="k">verifier</span><span class="k">build</span><span class="k">register</span></div>
+    </div>
+    <p class="reducers"><span class="k add">점선 테두리</span> 는 리듀서가 붙은 키다. 여러 노드가 써도 덮어쓰지 않고 합친다: <code>warnings</code>·<code>metrics</code>·<code>verifier_dims</code> 는 이어 붙이고(<code>operator.add</code>), <code>fix_rounds</code>·<code>phase2</code>·<code>check_a</code>·<code>check_b</code>·<code>sig_all</code> 은 dict 를 병합한다(<code>merge_dict</code>). 병렬로 도는 노드가 같은 키에 쓰려면 리듀서가 필요하다. 나머지 키는 마지막 값으로 덮어쓴다.</p>
+  </div>
+
+  <div class="legend" aria-label="범례">
+    <div><span class="chip">코드 노드</span></div>
+    <div><span class="chip ai">AI 노드</span> 에이전트 호출</div>
+    <div><span class="chip human">interrupt 노드</span> 사람 결정 대기</div>
+    <div><span class="chip pass">통과 노드</span> 분기점만</div>
+    <div><span class="chip ref">↪ 다른 구간 노드</span></div>
+    <div><svg width="34" height="12"><path class="e" d="M1 6H32" marker-end="url(#mk-s)"/></svg> 엣지</div>
+    <div><svg width="34" height="12"><path class="e c" d="M1 6H32" marker-end="url(#mk-c)"/></svg> 조건부 엣지 (라벨 = 조건)</div>
+  </div>
+</header>
+
+<main>
+
+<section class="stage">
+  <div class="flow" data-g="s0"></div>
+  <div class="note">
+    <div class="eyebrow">0 · 준비</div>
+    <h2>State 를 채우고 환경을 맞춘다</h2>
+    <h4>노드</h4>
+    <dl>
+      <dt data-n="preflight">preflight</dt><dd>DB 연결 확인(실패 시 중단), 설정 플래그를 State 에 고정, TOBE 저장소를 원격 최신으로 받기, 같은 부모의 다른 페이지와 함께 요청됐는지 판정.
+        <span class="w">쓰는 State: <span class="k">flags</span><span class="k">start_time</span><span class="k">status</span><span class="k">tobe_sync</span><span class="k">kin</span><span class="k">warnings</span></span></dd>
+    </dl>
+    <h4>엣지</h4>
+    <p class="edges">START → preflight → facts</p>
+    <div class="aside">이후 노드는 설정을 파일이 아니라 <code>state["flags"]</code> 에서 읽는다. 재개했을 때 중간에 바뀐 설정이 섞이지 않게 하려는 것이다.</div>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s1"></div>
+  <div class="note">
+    <div class="eyebrow">1 · 분석 (Phase 1)</div>
+    <h2>ASIS 를 읽고 설계서(SPEC)를 만든다</h2>
+    <p>코드 노드가 먼저 사실을 State 에 모아 두고, AI 노드가 그것을 받아 SPEC 을 쓴다.</p>
+    <h4>노드</h4>
+    <dl>
+      <dt data-n="facts">facts</dt><dd>프로그램 목록의 SP 이름(정답지), 같은 계열 기존 SP, 등록 정보를 조회한다.<span class="w">쓰는 State: <span class="k">facts</span><span class="k">pl_sp</span></span></dd>
+      <dt data-n="asis_model">asis_model</dt><dd>ASIS 소스에서 버튼·Page_Load·그리드를 정규식으로 뽑아 "SPEC 이 꼭 다룰 항목" 목록을 만든다.<span class="w">쓰는 State: <span class="k">asis_model</span></span></dd>
+      <dt class="ai" data-n="phase1">phase1</dt><dd>ASIS 화면·SP 를 분석해 SPEC 파일을 쓴다.<span class="w">쓰는 State: <span class="k">p1</span> (SP 이름, 난이도, 출력전용 여부 등)</span></dd>
+      <dt data-n="spec_check">spec_check</dt><dd>SPEC 파일을 직접 읽어 재사용·확인 필요 표시와 빠진 항목을 다시 센다. AI 의 자기 보고를 믿지 않는다.<span class="w">쓰는 State: <span class="k">p1</span> 보정</span></dd>
+      <dt class="ai" data-n="answer_key">answer_key</dt><dd>화면 배치 순서를 ASIS↔TOBE 표(레이아웃 정답지)로 SPEC 에 쓴다.</dd>
+      <dt data-n="pl_compare">pl_compare</dt><dd>SPEC 의 SP 이름을 프로그램 목록 정답지와 비교한다.<span class="w">쓰는 State: <span class="k">pl_sp</span></span></dd>
+      <dt data-n="equiv">equiv</dt><dd>같은 ASIS SP 가 이미 TOBE 로 옮겨졌는지 찾는다.<span class="w">쓰는 State: <span class="k">equiv</span></span></dd>
+    </dl>
+    <h4>조건부 엣지</h4>
+    <div class="tbl"><table>
+      <tr><th>라우터 (출발 노드)</th><th>State 조건 → 다음 노드</th></tr>
+      <tr><td>after_facts_route<br>(facts)</td><td>평소 → <b>asis_model</b><br><code>fix_rounds.pl_recheck</code> 있음(이름 충돌 재검) → <b>pl_compare</b> — SPEC 을 다시 만들지 않는다</td></tr>
+    </table></div>
+    <h4>엣지</h4>
+    <p class="edges">asis_model → phase1 → spec_check → answer_key → pl_compare → equiv → missing_obj_pre</p>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s2"></div>
+  <div class="note">
+    <div class="eyebrow">2 · SPEC 게이트</div>
+    <h2>코드를 만들기 전에 설계서를 검증한다</h2>
+    <p>이 구간은 거의 전부 조건부 엣지다. 화면 난이도에 따라 검증 깊이가 달라지고, 해결이 안 되면 interrupt 노드에서 사람을 기다린다.</p>
+    <h4>노드</h4>
+    <dl>
+      <dt class="ai" data-n="missing_obj_pre">missing_obj_pre</dt><dd>SP 가 참조하는데 DB 에 없는 객체를 SQL 로 뽑고 AI 가 진짜 누락인지 판정한다.<span class="w">쓰는 State: <span class="k">missing_pre</span></span></dd>
+      <dt data-n="_gate_route">_gate_route</dt><dd>아무 일도 하지 않는 통과 노드. 조건부 엣지를 걸 분기점이다.</dd>
+      <dt data-n="gate_lite">gate_lite</dt><dd>SPEC 의 빈칸·미정·"없음" 단정을 코드로 센다.<span class="w">쓰는 State: <span class="k">gate_lite</span></span></dd>
+      <dt class="ai" data-n="spec_gate">spec_gate</dt><dd>검증 에이전트가 SPEC 을 ASIS 원본·DB 와 1:1 대조한다.<span class="w">쓰는 State: <span class="k">gate</span> (critical 수, findings)</span></dd>
+      <dt class="ai" data-n="spec_autofix">spec_autofix</dt><dd>Critical 결함을 SPEC 에서 고친다.<span class="w">쓰는 State: <span class="k">gate</span><span class="k">gate_auto_fixed</span></span></dd>
+      <dt class="ai" data-n="gate_confirm">gate_confirm</dt><dd>고친 SPEC 을 다시 검증한다.<span class="w">쓰는 State: <span class="k">gate</span></span></dd>
+      <dt class="human" data-n="missing_interrupt">missing_interrupt<br>gate_critical_interrupt<br>pl_conflict_interrupt</dt><dd><code>interrupt()</code> 를 호출해 그래프를 멈춘다. 사람이 고른 결정을 State 에 적기만 하고, 어디로 갈지는 뒤의 라우터가 정한다.<span class="w">쓰는 State: 진행 → <span class="k">missing_ack</span><span class="k">gate_overridden</span><span class="k">pl_conflict_override</span> · 재검 → <span class="k">fix_rounds</span> · 중단 → <span class="k">status</span><span class="k">block_reason</span></span></dd>
+    </dl>
+    <h4>조건부 엣지</h4>
+    <div class="tbl"><table>
+      <tr><th>라우터 (출발 노드)</th><th>State 조건 → 다음 노드</th></tr>
+      <tr><td>missing_route<br>(missing_obj_pre)</td><td><code>missing_pre.missing</code> 있고 미승인 → <b>missing_interrupt</b><br>그 외 → <b>_gate_route</b></td></tr>
+      <tr><td>gate_route<br>(_gate_route)</td><td><code>flags.spec_verify</code> 꺼짐 → <b>sp_ownership</b><br>난이도 3 이상 · SP 재사용 · 확인 필요 · 조건 누락 · <code>equiv.same</code> · 정답지에 없는 이름 중 하나라도 → <b>spec_gate</b><br>그 외 → <b>gate_lite</b></td></tr>
+      <tr><td>gate_lite_route<br>(gate_lite)</td><td><code>gate_lite.escalate</code> → <b>spec_gate</b>, 아니면 → <b>sp_ownership</b></td></tr>
+      <tr><td>gate_fix_route<br>(spec_gate)</td><td><code>gate.critical &gt; 0</code> → <b>spec_autofix</b><br>이름 충돌 있고 미승인 → <b>pl_conflict_interrupt</b><br>그 외 → <b>sp_ownership</b></td></tr>
+      <tr><td>gate_after_confirm_route<br>(gate_confirm)</td><td>Critical 잔존 → <b>gate_critical_interrupt</b><br>이름 충돌 → <b>pl_conflict_interrupt</b><br>그 외 → <b>sp_ownership</b></td></tr>
+      <tr><td>gate_interrupt_route<br>(interrupt 3개)</td><td><code>status == blocked</code>(abort) → <b>END</b><br>recheck → <b>spec_gate</b> / <b>facts</b> / <b>missing_obj_pre</b> 중 해당 재검 노드<br>proceed → <b>sp_ownership</b> (이름 충돌이 남았으면 <b>pl_conflict_interrupt</b> 먼저)</td></tr>
+    </table></div>
+    <h4>엣지</h4>
+    <p class="edges">spec_autofix → gate_confirm</p>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s3"></div>
+  <div class="note">
+    <div class="eyebrow">3 · SP (Phase 2c)</div>
+    <h2>SP 를 먼저 만들고, 실제 모양을 State 에 싣는다</h2>
+    <p>첫 번째 "검사 → 수정 → 재검사" 반복이 나온다. 반복은 조건부 엣지(검사 → 수정)와 일반 엣지(수정 → 검사)의 쌍으로 만든다.</p>
+    <h4>노드</h4>
+    <dl>
+      <dt data-n="sp_ownership">sp_ownership</dt><dd>이미 DB 에 있는 SP 의 생성·수정일을 찍어 둔다. 기존 SP 를 건드렸는지 나중에 확인하는 기준이다.<span class="w">쓰는 State: <span class="k">sp_own</span></span></dd>
+      <dt class="ai" data-n="phase2c">phase2c</dt><dd>새로 필요한 SP 를 만들어 DB 에 올린다.<span class="w">쓰는 State: <span class="k">phase2</span><span class="k">fix_rounds.c = 0</span></span></dd>
+      <dt data-n="sp_check">sp_check</dt><dd>새 SP 가 명명·작성 규칙을 지켰는지 검사 도구로 본다.<span class="w">쓰는 State: <span class="k">sp_check</span> (ch = Critical·High 수)</span></dd>
+      <dt class="ai" data-n="phase2c_fix">phase2c_fix</dt><dd>걸린 항목을 고친다.<span class="w">쓰는 State: <span class="k">fix_rounds.c += 1</span></span></dd>
+      <dt data-n="sp_signature">sp_signature</dt><dd>DB 에서 SP 파라미터·결과 컬럼을 실측한다. 다음 구간의 생성·검사가 이 값을 쓴다.<span class="w">쓰는 State: <span class="k">sp_sig</span></span></dd>
+    </dl>
+    <h4>조건부 엣지</h4>
+    <div class="tbl"><table>
+      <tr><th>라우터 (출발 노드)</th><th>State 조건 → 다음 노드</th></tr>
+      <tr><td>phase2c_route<br>(sp_ownership)</td><td>새로 만들 SP 없음 또는 <code>p1.backendSkip</code> → <b>sp_signature</b><br>그 외 → <b>phase2c</b></td></tr>
+      <tr><td>sp_check_route<br>(sp_check)</td><td><code>sp_check.ch &gt; 0</code> 이고 <code>fix_rounds.c &lt; 1</code> → <b>phase2c_fix</b><br>그 외(통과했거나 이미 1회 고침) → <b>sp_signature</b></td></tr>
+    </table></div>
+    <h4>엣지</h4>
+    <p class="edges">phase2c → sp_check · phase2c_fix → sp_check</p>
+    <div class="aside">반복 횟수는 State 의 <code>fix_rounds</code> 가 센다. 상한(1회)에 닿으면 라우터가 실패 상태로도 앞으로 보내고, 남은 문제는 <code>warnings</code> 에 쌓인다. 이후 모든 수정 반복이 같은 구조다.</div>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s4"></div>
+  <div class="note">
+    <div class="eyebrow">4 · 백엔드 ∥ 프론트 (Phase 2a·2b)</div>
+    <h2>라우터가 노드 두 개를 돌려주면 병렬이 된다</h2>
+    <p><code>lanes_route</code> 는 이름 하나가 아니라 목록을 돌려준다. 두 갈래가 동시에 돌고, 각자 수정 반복을 가진다.</p>
+    <h4>노드</h4>
+    <dl>
+      <dt class="ai" data-n="phase2a">phase2a</dt><dd>DTO·Repository·Service·Controller 생성.<span class="w">쓰는 State: <span class="k">phase2.a</span></span></dd>
+      <dt data-n="check_a">check_a</dt><dd>C# 실제 컴파일, try/catch 규칙, Repository↔SP 파라미터 대조.<span class="w">쓰는 State: <span class="k">check_a</span><span class="k">sig_all</span></span></dd>
+      <dt class="ai" data-n="phase2b">phase2b</dt><dd>TypeScript 인터페이스·TSX 화면 생성.<span class="w">쓰는 State: <span class="k">phase2.b</span></span></dd>
+      <dt class="ai" data-n="check_b">check_b</dt><dd>타입 검사·TSX 표기 규칙·필드 대조는 도구로, 화면 배치가 레이아웃 정답지와 같은지는 AI 가 본다.<span class="w">쓰는 State: <span class="k">check_b</span><span class="k">sig_all</span></span></dd>
+      <dt class="ai" data-n="phase2a_fix">phase2a_fix<br>phase2b_fix</dt><dd>자기 갈래에서 걸린 항목만 고친다.<span class="w">쓰는 State: <span class="k">fix_rounds.a / .b += 1</span></span></dd>
+      <dt data-n="join_lanes">join_lanes</dt><dd><code>defer=True</code> 노드. 두 갈래의 끝나는 시점이 달라도 둘 다 끝난 뒤 한 번만 실행된다. 남은 결함을 경고로 올린다.<span class="w">쓰는 State: <span class="k">warnings</span></span></dd>
+    </dl>
+    <h4>조건부 엣지</h4>
+    <div class="tbl"><table>
+      <tr><th>라우터 (출발 노드)</th><th>State 조건 → 다음 노드</th></tr>
+      <tr><td>lanes_route<br>(sp_signature)</td><td>평소 → <b>[phase2a, phase2b]</b> 동시<br><code>p1.backendSkip</code>(출력 전용 화면) → <b>[phase2b]</b> 만</td></tr>
+      <tr><td>check_a_route<br>check_b_route</td><td><code>check_x.pass</code> 아니고 <code>fix_rounds &lt; 1</code> → <b>phase2x_fix</b><br>그 외 → <b>join_lanes</b></td></tr>
+    </table></div>
+    <h4>엣지</h4>
+    <p class="edges">phase2a → check_a · phase2a_fix → check_a · phase2b → check_b · phase2b_fix → check_b · join_lanes → phase3</p>
+    <div class="aside">두 갈래가 같은 State 키(<code>phase2</code>, <code>fix_rounds</code>, <code>sig_all</code>)에 동시에 쓰기 때문에 이 키들에 병합 리듀서가 붙어 있다.</div>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s5"></div>
+  <div class="note">
+    <div class="eyebrow">5 · 갭 스캔 · 기록 (Phase 3)</div>
+    <h2>합쳐진 결과를 통째로 다시 훑는다</h2>
+    <h4>노드</h4>
+    <dl>
+      <dt class="ai" data-n="phase3">phase3</dt><dd>ASIS 와 TOBE 를 비교해 빠진 기능·이벤트·검증을 찾아 보완한다.<span class="w">쓰는 State: <span class="k">p3</span></span></dd>
+      <dt data-n="scan">scan</dt><dd><code>scan.sh</code> 가 지침 위반을 정규식으로 검출한다.<span class="w">쓰는 State: <span class="k">scan</span> (critical_high 수)</span></dd>
+      <dt class="ai" data-n="scan_fix">scan_fix</dt><dd>Critical·High 만 고친다.<span class="w">쓰는 State: <span class="k">fix_rounds.scan += 1</span></span></dd>
+      <dt data-n="sp_guard">sp_guard</dt><dd><code>sp_own</code> 에 찍어 둔 기존 SP 수정일을 다시 재서, 바뀌었으면 보호 위반으로 경고한다.<span class="w">쓰는 State: <span class="k">sp_protect</span></span></dd>
+      <dt data-n="missing_obj_post">missing_obj_post</dt><dd>새 SP 까지 포함해 없는 객체 참조가 남았는지 SQL 로 본다.<span class="w">쓰는 State: <span class="k">missing_post</span></span></dd>
+      <dt data-n="reachability">reachability</dt><dd>다른 화면이 이 페이지를 참조하는지 확인한다. 연결이 없으면 "고아".<span class="w">쓰는 State: <span class="k">reach</span></span></dd>
+      <dt class="human" data-n="orphan_interrupt">orphan_interrupt</dt><dd>고아 페이지를 어떻게 할지 사람을 기다린다.<span class="w">쓰는 State: <span class="k">orphan_ack</span><span class="k">orphan_note</span></span></dd>
+      <dt data-n="record">record</dt><dd>결과와 사람 결정을 진행 장부(tracker)·로그에 남긴다.</dd>
+    </dl>
+    <h4>조건부 엣지</h4>
+    <div class="tbl"><table>
+      <tr><th>라우터 (출발 노드)</th><th>State 조건 → 다음 노드</th></tr>
+      <tr><td>scan_route<br>(scan)</td><td><code>scan.critical_high &gt; 0</code> 이고 <code>fix_rounds.scan &lt; 1</code> → <b>scan_fix</b><br>그 외 → <b>sp_guard</b></td></tr>
+      <tr><td>reach_route<br>(reachability)</td><td><code>reach.orphan</code> 이고 <code>flags.orphan_interrupt</code> 켜짐, 미승인 → <b>orphan_interrupt</b><br>그 외 → <b>record</b> (기본값은 꺼짐 — 경고만 남기고 진행)</td></tr>
+      <tr><td>orphan_route<br>(orphan_interrupt)</td><td>abort → <b>END</b> · recheck → <b>reachability</b> · proceed → <b>record</b></td></tr>
+    </table></div>
+    <h4>엣지</h4>
+    <p class="edges">phase3 → scan · scan_fix → scan · sp_guard → missing_obj_post → reachability · record → sp_exec_compare</p>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s6"></div>
+  <div class="note">
+    <div class="eyebrow">6 · SP 실행 동치</div>
+    <h2>두 SP 를 같은 입력으로 실행해 비교한다</h2>
+    <h4>노드</h4>
+    <dl>
+      <dt data-n="sp_exec_compare">sp_exec_compare</dt><dd>ASIS SP 와 TOBE SP 를 같은 DB·같은 입력(쌍당 최대 30가지)으로 <code>BEGIN TRAN … ROLLBACK</code> 안에서 실행해 결과 행과 변경 효과를 비교한다. 차이는 경고로만 남기고 멈추지 않는다.<span class="w">쓰는 State: <span class="k">sp_exec</span><span class="k">warnings</span></span></dd>
+    </dl>
+    <h4>엣지</h4>
+    <p class="edges">record → sp_exec_compare → verifier_entry</p>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s7"></div>
+  <div class="note">
+    <div class="eyebrow">7 · 적대적 검증 (Step 4.7)</div>
+    <h2><code>Send</code> 로 검증자를 여러 개 띄운다</h2>
+    <p>라우터가 <code>Send("verify_dim", …)</code> 를 관점 수만큼 돌려주면 같은 노드가 그만큼 동시에 실행된다. 결과는 리듀서 키 <code>verifier_dims</code> 에 모인다.</p>
+    <h4>노드</h4>
+    <dl>
+      <dt data-n="verifier_entry">verifier_entry</dt><dd>통과 노드. 검증 구간의 입구.</dd>
+      <dt data-n="verify_init">verify_init</dt><dd>이번 실행의 검증 관점을 정한다.<span class="w">쓰는 State: <span class="k">verifier</span></span></dd>
+      <dt class="ai" data-n="verify_dim">verify_dim ×N</dt><dd>관점별 에이전트: ASIS 기능 1:1 대조, UI 컴포넌트 표준, SP 의미 동치, SP 작성 규칙. 프론트·SP 가 없으면 해당 관점은 빠진다.<span class="w">쓰는 State: <span class="k">verifier_dims</span> (누적)</span></dd>
+      <dt data-n="tally">tally · tally2</dt><dd>모인 결함을 심각도별로 집계한다.<span class="w">쓰는 State: <span class="k">verifier</span></span></dd>
+      <dt class="ai" data-n="refute">refute ×M</dt><dd>Critical·High 결함마다 "정말 결함인가"를 반박한다. 반박된 것은 집계에서 빠진다.<span class="w">쓰는 State: <span class="k">verifier_dims</span></span></dd>
+      <dt class="ai" data-n="triage">triage</dt><dd>자동으로 고쳐도 되는 결함만 고른다. 재사용 SP 수정은 항상 제외.</dd>
+      <dt class="ai" data-n="fix">fix · recheck</dt><dd>고치고, 고쳐졌는지와 다른 곳이 깨졌는지 다시 본다.</dd>
+      <dt class="ai" data-n="regression_fix">regression_fix<br>regression_recheck</dt><dd>수정 때문에 생긴 문제(회귀)만 바로잡고 다시 확인한다.</dd>
+      <dt data-n="sp_guard2">sp_guard2</dt><dd>자동 수정이 있었으면 기존 SP 수정일을 다시 잰다.</dd>
+      <dt data-n="verify_md">verify_md</dt><dd>확정 결함·수정 결과·남은 항목을 보고서로 쓴다.<span class="w">쓰는 State: <span class="k">verifier</span> (최종)</span></dd>
+    </dl>
+    <h4>조건부 엣지</h4>
+    <div class="tbl"><table>
+      <tr><th>라우터 (출발 노드)</th><th>State 조건 → 다음 노드</th></tr>
+      <tr><td>verify_route<br>(verifier_entry)</td><td><code>flags.verify_after</code> 켜짐 → <b>verify_init</b>, 꺼짐 → <b>verify_skip</b></td></tr>
+      <tr><td>fan_out_dims<br>(verify_init)</td><td>관점마다 <b>Send(verify_dim)</b> · 관점 0개 → <b>tally</b></td></tr>
+      <tr><td>tally_route<br>(tally)</td><td>적대 모드이고 Critical·High 있음 → 결함마다 <b>Send(refute)</b><br>그 외 → 아래 post_tally_route 와 같음</td></tr>
+      <tr><td>post_tally_route<br>(tally2)</td><td>확정 결함 있고 <code>flags.verify_autofix</code> → <b>triage</b>, 아니면 → <b>sp_guard2</b></td></tr>
+      <tr><td>triage_route<br>(triage)</td><td>고칠 것 있음 → <b>fix</b>, 없음 → <b>sp_guard2</b></td></tr>
+      <tr><td>fix_route · recheck_route</td><td>수정 정상 종료 → <b>recheck</b> · 아직 남았고 1회 전 → <b>fix</b><br>회귀 있음 → <b>regression_fix</b> · 그 외 → <b>sp_guard2</b></td></tr>
+      <tr><td>regression_fix_route<br>regression_recheck_route</td><td>정정함 → <b>regression_recheck</b> · 회귀 남았고 1회 전 → <b>regression_fix</b> · 그 외 → <b>sp_guard2</b></td></tr>
+    </table></div>
+    <h4>엣지</h4>
+    <p class="edges">verify_dim → tally · refute → tally2 · sp_guard2 → verify_md → post_entry · verify_skip → post_entry</p>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="flow" data-g="s8"></div>
+  <div class="note">
+    <div class="eyebrow">8 · 빌드 · 등록 · 마무리</div>
+    <h2>빌드가 되고, 메뉴에서 열리게 한다</h2>
+    <h4>노드</h4>
+    <dl>
+      <dt data-n="post_entry">post_entry</dt><dd>통과 노드. 후속 구간의 입구.</dd>
+      <dt data-n="cs_recompile">cs_recompile</dt><dd>7구간에서 C# 을 고쳤을 때만 다시 컴파일해 보고한다.<span class="w">쓰는 State: <span class="k">cs_recompile</span></span></dd>
+      <dt data-n="build">build</dt><dd>전체 백엔드 <code>dotnet build</code>.<span class="w">쓰는 State: <span class="k">build</span> (ok, errors)</span></dd>
+      <dt class="ai" data-n="build_fix">build_fix</dt><dd>빌드 오류를 고친다.<span class="w">쓰는 State: <span class="k">fix_rounds.build += 1</span></span></dd>
+      <dt data-n="register">register</dt><dd>프로그램 등록과 기본 권한(EE001U). 이미 등록됐으면 빠진 권한만 채운다.<span class="w">쓰는 State: <span class="k">register</span></span></dd>
+      <dt data-n="finalize">finalize</dt><dd>진행 장부 갱신, 생성 원본 스냅샷, 문서 view 재생성, DB dump, 최종 상태표.<span class="w">쓰는 State: <span class="k">end_time</span><span class="k">status = ok</span></span></dd>
+    </dl>
+    <h4>조건부 엣지</h4>
+    <div class="tbl"><table>
+      <tr><th>라우터 (출발 노드)</th><th>State 조건 → 다음 노드</th></tr>
+      <tr><td>build_route<br>(build)</td><td><code>build.ok</code> 아니고 <code>fix_rounds.build &lt; 2</code> → <b>build_fix</b><br>그 외 → <b>register</b></td></tr>
+    </table></div>
+    <h4>엣지</h4>
+    <p class="edges">post_entry → cs_recompile → build · build_fix → build · register → finalize → END</p>
+    <div class="aside">브라우저 기능 검증(Playwright) 노드는 아직 없다. State 에 <code>playwright</code> 키만 예약돼 있다.</div>
+  </div>
+</section>
+
+</main>
+
+<section class="after">
+  <div>
+    <h2>interrupt 에서 사람이 고르는 것</h2>
+    <p>멈춘 상태는 체크포인트에 있다. <code>resume --action …</code> 이 interrupt 노드에 값을 돌려주면, 노드가 그것을 State 에 적고 라우터가 갈 곳을 정한다.</p>
+    <div class="tbl"><table>
+      <tr><th>action</th><th>State 변화 → 결과</th></tr>
+      <tr><td>recheck</td><td><code>fix_rounds.*_recheck = 1</code> → 사람이 고친 뒤 해당 검사 노드부터 다시</td></tr>
+      <tr><td>proceed</td><td>승인 플래그(<code>*_ack</code>, <code>*_override</code>) = true → 다음 구간으로. 사유는 장부에 기록</td></tr>
+      <tr><td>abort</td><td><code>status = blocked</code> → END. 이어 돌 수 없고 새로 실행</td></tr>
+    </table></div>
+  </div>
+  <div>
+    <h2>실행이 끝나는 네 가지 모양</h2>
+    <p><code>{TOBE_ID}_RESULT.json</code> 의 <code>status</code>.</p>
+    <div class="tbl"><table>
+      <tr><th>status</th><th>뜻</th></tr>
+      <tr><td>ok</td><td>finalize 까지 도달</td></tr>
+      <tr><td>paused</td><td>interrupt 노드에서 대기 중</td></tr>
+      <tr><td>blocked</td><td>노드가 진행 불가로 판단(예: DB 연결 실패). 해결 후 실패 노드부터 재개</td></tr>
+      <tr><td>crashed</td><td>예기치 않은 오류. 확인 후 재개</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<footer>기준: <span class="mono">orchestrator/state.py · graphs/main.py · core.py · verifier.py · post.py</span> (2026-11-17). 원본은 <span class="mono">python -m orchestrator graph</span>. 그림에서 interrupt 뒤의 여러 갈래는 점선 상자 하나로 묶었고, 전체 목록은 오른쪽 표에 있다.</footer>
+</div>
+
+<script>
+(function(){
+  var W=480, ROW=62, TOP=28, NH=30, NS='http://www.w3.org/2000/svg';
+  // 노드: [id, x, row, kind, label?]  kind: code|ai|human|pass|term|ref   ref 의 label 은 여러 줄 가능(배열)
+  // 엣지: {a,b,c(조건부),t(라벨),ty(h|bus|vh), ...}
+  var G={
+   s0:{n:[['__start__',240,0,'term','START'],['preflight',240,1,'code'],['r_facts',240,2,'ref','↪ facts']],
+       e:[{a:'__start__',b:'preflight'},{a:'preflight',b:'r_facts'}]},
+   s1:{n:[['facts',200,0,'code'],['asis_model',200,1,'code'],['phase1',200,2,'ai'],['spec_check',200,3,'code'],
+          ['answer_key',200,4,'ai'],['pl_compare',200,5,'code'],['equiv',200,6,'code'],['r_m',200,7,'ref','↪ missing_obj_pre']],
+       e:[{a:'facts',b:'asis_model',c:1,t:'평소'},{a:'facts',b:'pl_compare',c:1,t:'이름 충돌 재검',ty:'bus',bus:400},
+          {a:'asis_model',b:'phase1'},{a:'phase1',b:'spec_check'},{a:'spec_check',b:'answer_key'},
+          {a:'answer_key',b:'pl_compare'},{a:'pl_compare',b:'equiv'},{a:'equiv',b:'r_m'}]},
+   s2:{n:[['missing_obj_pre',205,0,'ai'],['missing_interrupt',385,1,'human'],
+          ['r_mi',385,2,'ref',['abort → END','recheck → missing_obj_pre','proceed → _gate_route']],
+          ['_gate_route',205,2,'pass'],['gate_lite',70,3,'code'],['spec_gate',205,3,'ai'],
+          ['spec_autofix',205,4,'ai'],['gate_confirm',205,5,'ai'],
+          ['gate_critical_interrupt',385,6,'human'],['pl_conflict_interrupt',385,7,'human'],
+          ['r_gi',385,8,'ref',['abort → END','recheck → spec_gate · facts','proceed → sp_ownership']],
+          ['r_own',205,8,'ref','↪ sp_ownership']],
+       e:[{a:'missing_obj_pre',b:'missing_interrupt',c:1,t:'없는 객체 있음'},
+          {a:'missing_interrupt',b:'r_mi',c:1},
+          {a:'missing_obj_pre',b:'_gate_route',c:1,t:'없음 · 승인됨',lp:.62},
+          {a:'_gate_route',b:'gate_lite',c:1,t:'단순'},
+          {a:'_gate_route',b:'spec_gate',c:1,t:'까다로움'},
+          {a:'_gate_route',b:'r_own',c:1,t:'검증 꺼짐',ty:'bus',bus:12,lp:.45,lx:22},
+          {a:'gate_lite',b:'spec_gate',c:1,t:'승격',ty:'h',ly:-9},
+          {a:'gate_lite',b:'r_own',c:1,t:'통과',ty:'vh',lp:.35,lx:16},
+          {a:'spec_gate',b:'spec_autofix',c:1,t:'Critical > 0'},
+          {a:'spec_gate',b:'r_own',c:1,t:'통과',ty:'bus',bus:128,from:'b',da:-25,lp:.5,lx:-15},
+          {a:'spec_gate',b:'pl_conflict_interrupt',c:1,t:'이름 충돌',ty:'bus',bus:281,lp:.3,lx:26},
+          {a:'spec_autofix',b:'gate_confirm'},
+          {a:'gate_confirm',b:'r_own',c:1,t:'통과',lp:.6},
+          {a:'gate_confirm',b:'gate_critical_interrupt',c:1,t:'Critical 잔존',da:38,lp:.6,lx:14,ly:-9},
+          {a:'gate_confirm',b:'pl_conflict_interrupt',c:1,ty:'vh',da:22},
+          {a:'gate_critical_interrupt',b:'pl_conflict_interrupt',c:1},
+          {a:'pl_conflict_interrupt',b:'r_gi',c:1}]},
+   s3:{n:[['sp_ownership',200,0,'code'],['phase2c',200,1,'ai'],['sp_check',200,2,'code'],['phase2c_fix',385,2,'ai'],
+          ['sp_signature',200,3,'code'],['r_a',130,4,'ref','↪ phase2a'],['r_b',270,4,'ref','↪ phase2b']],
+       e:[{a:'sp_ownership',b:'phase2c',c:1,t:'새 SP 있음'},
+          {a:'sp_ownership',b:'sp_signature',c:1,t:'새 SP 없음',ty:'bus',bus:60},
+          {a:'phase2c',b:'sp_check'},
+          {a:'sp_check',b:'phase2c_fix',c:1,t:'걸림 · 1회 전',ty:'h',dy:-6,ly:-10},
+          {a:'phase2c_fix',b:'sp_check',ty:'h',dy:6},
+          {a:'sp_check',b:'sp_signature',c:1,t:'통과 · 상한'},
+          {a:'sp_signature',b:'r_a',c:1},{a:'sp_signature',b:'r_b',c:1}]},
+   s4:{n:[['r_sig',240,0,'ref','sp_signature ↩'],['phase2a',165,1,'ai'],['phase2b',315,1,'ai'],
+          ['check_a',165,2,'code'],['phase2a_fix',55,2,'ai'],['check_b',315,2,'ai'],['phase2b_fix',425,2,'ai'],
+          ['join_lanes',240,3,'pass'],['r_p3',240,4,'ref','↪ phase3']],
+       e:[{a:'r_sig',b:'phase2a',c:1,t:'백엔드 있을 때',lx:-42},{a:'r_sig',b:'phase2b',c:1,t:'항상',lx:22},
+          {a:'phase2a',b:'check_a'},{a:'phase2b',b:'check_b'},
+          {a:'check_a',b:'phase2a_fix',c:1,t:'걸림 · 1회 전',ty:'h',dy:-6,ly:-22,lx:-22},
+          {a:'phase2a_fix',b:'check_a',ty:'h',dy:6},
+          {a:'check_b',b:'phase2b_fix',c:1,t:'걸림 · 1회 전',ty:'h',dy:-6,ly:-22,lx:22},
+          {a:'phase2b_fix',b:'check_b',ty:'h',dy:6},
+          {a:'check_a',b:'join_lanes',c:1,t:'통과 · 상한',lx:-34},{a:'check_b',b:'join_lanes',c:1,t:'통과 · 상한',lx:34},
+          {a:'join_lanes',b:'r_p3'}]},
+   s5:{n:[['phase3',200,0,'ai'],['scan',200,1,'code'],['scan_fix',385,1,'ai'],['sp_guard',200,2,'code'],
+          ['missing_obj_post',200,3,'code'],['reachability',200,4,'code'],['orphan_interrupt',370,5,'human'],
+          ['r_oi',370,6,'ref',['abort → END','recheck → reachability','proceed → record']],
+          ['record',200,6,'code'],['r_x',200,7,'ref','↪ sp_exec_compare']],
+       e:[{a:'phase3',b:'scan'},
+          {a:'scan',b:'scan_fix',c:1,t:'Critical·High · 1회 전',ty:'h',dy:-6,ly:-10},
+          {a:'scan_fix',b:'scan',ty:'h',dy:6},
+          {a:'scan',b:'sp_guard',c:1,t:'통과 · 상한'},
+          {a:'sp_guard',b:'missing_obj_post'},{a:'missing_obj_post',b:'reachability'},
+          {a:'reachability',b:'orphan_interrupt',c:1,t:'고아 · 설정 켬',da:30,lx:18,ly:-8},
+          {a:'reachability',b:'record',c:1,t:'그 외'},
+          {a:'orphan_interrupt',b:'r_oi',c:1},{a:'record',b:'r_x'}]},
+   s6:{n:[['sp_exec_compare',240,0,'code'],['r_v',240,1,'ref','↪ verifier_entry']],
+       e:[{a:'sp_exec_compare',b:'r_v'}]},
+   s7:{n:[['verifier_entry',200,0,'pass'],['verify_init',200,1,'code'],['verify_skip',385,1,'code'],
+          ['r_pe',385,2,'ref','↪ post_entry'],['verify_dim',200,2,'ai','verify_dim ×N'],
+          ['tally',200,3,'code'],['refute',200,4,'ai','refute ×M'],['tally2',200,5,'code'],['triage',200,6,'ai'],
+          ['fix',140,7,'ai'],['recheck',330,7,'ai'],['regression_fix',140,8,'ai'],['regression_recheck',350,8,'ai'],
+          ['sp_guard2',200,9,'code'],['verify_md',200,10,'code'],['r_pe2',200,11,'ref','↪ post_entry']],
+       e:[{a:'verifier_entry',b:'verify_init',c:1,t:'검증 켬'},
+          {a:'verifier_entry',b:'verify_skip',c:1,t:'검증 끔',lx:14,ly:-8},
+          {a:'verify_skip',b:'r_pe'},
+          {a:'verify_init',b:'verify_dim',c:1,t:'Send × 관점'},
+          {a:'verify_init',b:'tally',c:1,t:'관점 0개',ty:'bus',bus:62},
+          {a:'verify_dim',b:'tally'},
+          {a:'tally',b:'refute',c:1,t:'Send × Critical·High'},
+          {a:'tally',b:'triage',c:1,t:'반박 대상 없음',ty:'bus',bus:462,lx:-42},
+          {a:'tally',b:'sp_guard2',c:1,t:'할 일 없음',ty:'bus',bus:22,from:'b',da:-20,lp:.62,lx:30},
+          {a:'refute',b:'tally2'},
+          {a:'tally2',b:'triage',c:1,t:'확정 결함 있음'},
+          {a:'tally2',b:'sp_guard2',c:1,ty:'bus',bus:22},
+          {a:'triage',b:'fix',c:1,t:'고칠 것 있음',lx:-34},
+          {a:'triage',b:'sp_guard2',c:1,ty:'bus',bus:22},
+          {a:'fix',b:'recheck',c:1,t:'수정 끝',ty:'h',dy:-6,ly:-10},
+          {a:'recheck',b:'fix',c:1,t:'남음 · 1회 전',ty:'h',dy:6,ly:11},
+          {a:'fix',b:'regression_fix',c:1,t:'회귀'},
+          {a:'recheck',b:'regression_fix',c:1,t:'회귀',da:-15,db:38,lp:.4,lx:12},
+          {a:'fix',b:'sp_guard2',c:1,ty:'bus',bus:22},
+          {a:'recheck',b:'sp_guard2',c:1,t:'끝',ty:'bus',bus:462,lp:.3,lx:-10},
+          {a:'regression_fix',b:'regression_recheck',c:1,t:'정정함',ty:'h',dy:-6,ly:-10},
+          {a:'regression_recheck',b:'regression_fix',c:1,t:'남음 · 1회 전',ty:'h',dy:6,ly:11},
+          {a:'regression_fix',b:'sp_guard2',c:1,ty:'bus',bus:22},
+          {a:'regression_recheck',b:'sp_guard2',c:1,ty:'bus',bus:462},
+          {a:'sp_guard2',b:'verify_md'},{a:'verify_md',b:'r_pe2'}]},
+   s8:{n:[['post_entry',200,0,'pass'],['cs_recompile',200,1,'code'],['build',200,2,'code'],['build_fix',385,2,'ai'],
+          ['register',200,3,'code'],['finalize',200,4,'code'],['__end__',200,5,'term','END']],
+       e:[{a:'post_entry',b:'cs_recompile'},{a:'cs_recompile',b:'build'},
+          {a:'build',b:'build_fix',c:1,t:'실패 · 2회 전',ty:'h',dy:-6,ly:-10},
+          {a:'build_fix',b:'build',ty:'h',dy:6},
+          {a:'build',b:'register',c:1,t:'통과 · 상한'},
+          {a:'register',b:'finalize'},{a:'finalize',b:'__end__'}]}
+  };
+
+  function el(tag, attrs, parent){
+    var e=document.createElementNS(NS,tag);
+    for(var k in attrs) e.setAttribute(k, attrs[k]);
+    if(parent) parent.appendChild(e);
+    return e;
+  }
+  function build(host, g){
+    var maxR=0, N={};
+    g.n.forEach(function(a){
+      var lines = Array.isArray(a[4]) ? a[4] : [a[4]||a[0]];
+      var ref = a[3]==='ref';
+      var cw = ref ? 6.1 : 7, longest = Math.max.apply(null, lines.map(function(s){return s.length;}));
+      var w = Math.max(ref?40:64, longest*cw + (ref?16:20));
+      var h = ref ? lines.length*13+9 : NH;
+      N[a[0]]={id:a[0], x:a[1], y:TOP+a[2]*ROW, k:a[3], lines:lines, w:w, h:h};
+      if(a[2]>maxR) maxR=a[2];
+    });
+    var H=TOP+maxR*ROW+TOP+6;
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H, width:W, height:H, role:'img'}, host);
+    var ge=el('g',{},svg), gl=el('g',{},svg), gn=el('g',{},svg);
+    function anc(n, side, d){ d=d||0;
+      if(side==='t') return [n.x+d, n.y-n.h/2];
+      if(side==='b') return [n.x+d, n.y+n.h/2];
+      if(side==='l') return [n.x-n.w/2, n.y+d];
+      return [n.x+n.w/2, n.y+d];
+    }
+    g.e.forEach(function(e){
+      var a=N[e.a], b=N[e.b], d, p, q, straight=false;
+      if(e.ty==='h'){
+        var right=b.x>a.x; p=anc(a, right?'r':'l', e.dy); q=anc(b, right?'l':'r', e.dy);
+        d='M'+p+'L'+q;
+      }else if(e.ty==='bus'){
+        var bx=e.bus, from=e.from||(bx<a.x?'l':'r'), to=bx<b.x?'l':'r';
+        p=anc(a, from, e.da); q=anc(b, to, e.db);
+        d='M'+p+(from==='b'?'V'+(p[1]+10):'')+'H'+bx+'V'+q[1]+'H'+q[0];
+      }else if(e.ty==='vh'){
+        p=anc(a,'b',e.da); q=anc(b, p[0]<b.x?'l':'r', e.db);
+        d='M'+p+'V'+q[1]+'H'+q[0];
+      }else{
+        p=anc(a,'b',e.da); q=anc(b,'t',e.db);
+        if(Math.abs(p[0]-q[0])<1){ d='M'+p+'L'+q; straight=true; }
+        else { var my=(p[1]+q[1])/2; d='M'+p+'C'+p[0]+','+my+' '+q[0]+','+my+' '+q; }
+      }
+      var path=el('path',{d:d, 'class':'e'+(e.c?' c':''), 'marker-end':'url(#'+(e.c?'mk-c':'mk-s')+')'}, ge);
+      if(e.t){
+        var len=path.getTotalLength(), pt=path.getPointAtLength(len*(e.lp==null?.5:e.lp));
+        var tx=pt.x+(e.lx||0), ty=pt.y+(e.ly||0), anchor='middle';
+        if(straight && e.lx==null){ tx=pt.x+7; anchor='start'; }
+        var t=el('text',{x:tx, y:ty, 'class':'el', 'text-anchor':anchor}, gl);
+        t.textContent=e.t;
+      }
+    });
+    Object.keys(N).forEach(function(id){
+      var n=N[id], grp=el('g',{'class':'nd '+n.k}, gn);
+      if(n.k!=='ref' && n.k!=='term'){ grp.setAttribute('data-n', id); grp.setAttribute('tabindex','0'); }
+      var rx = n.k==='human'||n.k==='term' ? n.h/2 : 7;
+      el('rect',{x:n.x-n.w/2, y:n.y-n.h/2, width:n.w, height:n.h, rx:rx}, grp);
+      n.lines.forEach(function(s,i){
+        var t=el('text',{x:n.x, y:n.y+(i-(n.lines.length-1)/2)*13}, grp); t.textContent=s;
+      });
+    });
+  }
+  document.querySelectorAll('.flow[data-g]').forEach(function(h){ build(h, G[h.dataset.g]); h.id=h.dataset.g; });
+  if(/^#s\d$/.test(location.hash)){ var tgt=document.getElementById(location.hash.slice(1)); if(tgt) tgt.scrollIntoView(); }
+
+  // 노드 ↔ 설명 서로 강조
+  var els=document.querySelectorAll('[data-n]');
+  function set(name,on){ els.forEach(function(e){ if(e.dataset.n===name) e.classList.toggle('hot',on); }); }
+  els.forEach(function(e){
+    ['mouseenter','focus'].forEach(function(t){ e.addEventListener(t,function(){ set(e.dataset.n,true); }); });
+    ['mouseleave','blur'].forEach(function(t){ e.addEventListener(t,function(){ set(e.dataset.n,false); }); });
+  });
+})();
+</script>

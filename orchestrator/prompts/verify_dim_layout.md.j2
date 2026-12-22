@@ -1,0 +1,10 @@
+{# 정본 이관: verifier-core.js layoutPrompt (prog 블록 삭제). agent layout-conformance-checker.
+   본류(Step 4.7)는 skip_layout=True 라 이 차원을 돌리지 않는다(check_b 레이아웃 게이트와 중복) — 단독 검증 경로용.
+   ctx 키 — spec_found, spec_path, tsx_path (code_check 미주입: 레이아웃은 순서 전담이라 코드 검사와 겹치지 않음) #}
+{% if spec_found %}
+SPEC({{ spec_path }})의 `## 레이아웃 정답지` TOBE 칸과 TOBE TSX({{ tsx_path }})의 컴포넌트 순서를 1:1 대조해
+순서 위반(순서뒤바뀜·누락·영역간이동)만 findings 로 보고하라. 정답지 없으면 verdict=PASS, summary="정답지 없음".
+{% else %}
+SPEC 이 없어 레이아웃 정답지 대조 불가 — verdict=PASS, summary="SPEC/정답지 없음".
+{% endif %}
+이름 철자·dataField·prop 세부값은 보지 마라(순서·위치 전담). StructuredOutput(FINDINGS).

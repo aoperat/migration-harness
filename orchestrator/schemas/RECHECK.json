@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "required": [
+    "resolvedTitles",
+    "unresolvedTitles",
+    "regressions",
+    "summary"
+  ],
+  "properties": {
+    "resolvedTitles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "코드 확인 결과 실제로 해소된 결함 title"
+    },
+    "unresolvedTitles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "여전히 남아 있는 결함 title"
+    },
+    "regressions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "수정이 새로 만든 문제(회귀). 없으면 빈 배열"
+    },
+    "summary": {
+      "type": "string"
+    }
+  }
+}

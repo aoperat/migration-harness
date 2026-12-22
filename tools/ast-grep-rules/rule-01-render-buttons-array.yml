@@ -1,0 +1,35 @@
+id: tsx-render-buttons-must-be-array
+language: tsx
+severity: error
+priority: 1
+kiLink: 없음 (런타임 crash 사전 차단)
+autoFix: false
+evidenceCount: 0건 (2026-04-17 PoC — codebase clean)
+
+rule:
+  any:
+    - pattern: renderBeforeButtons={$FN($$$)}
+    - pattern: renderAfterButtons={$FN($$$)}
+note: |
+  renderBeforeButtons / renderAfterButtons 는 React.ReactNode[] 배열이어야 함.
+  함수 호출/Fragment 전달 시 런타임 crash — `buttons.map is not a function`.
+
+  현재 텍스트 룰 위치: .claude/commands/migrate-asis/phase2b/rules/actions.md:131~150
+  KI 연결: 없음 (사전 차단으로 Phase 3 갭 스캔 이전 검출)
+
+  Before (crash):
+    renderBeforeButtons={renderButtons()}
+
+  After (올바름):
+    renderBeforeButtons={[
+      <ButtonCtrl key="add" />,
+      <ButtonCtrl key="del" />,
+    ]}
+
+mcpEquivalent:
+  search:
+    language: tsx
+    patterns:
+      - "renderBeforeButtons={$FN($$$)}"
+      - "renderAfterButtons={$FN($$$)}"
+    path: C:/AIWorkSpaces/Acme/LegacySolution2026/LegacySolution2026/80.Client

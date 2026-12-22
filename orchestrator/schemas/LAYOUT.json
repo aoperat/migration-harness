@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["pass", "violations", "note"],
+  "properties": {
+    "pass": {"type": "boolean", "description": "정답지 없음(검증 불가)도 true + note에 사유"},
+    "violations": {"type": "array", "items": {"type": "string"}, "description": "순서 위반 항목 (정답지 칸 ↔ TSX 실제 순서)"},
+    "note": {"type": "string", "description": "정답지 없음 / 특이사항. 없으면 빈 문자열"}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import sys,json,re;d=json.load(sys.stdin);m=d.get('message','').lower();found=bool(re.search(r'asis\\s*:',m) and re.search(r'tobe\\s*:',m));print(json.dumps({'hookSpecificOutput':{'hookEventName':'UserPromptSubmit','additionalContext':'[MAGIC KEYWORD: migrate-asis]'}})) if found else None\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

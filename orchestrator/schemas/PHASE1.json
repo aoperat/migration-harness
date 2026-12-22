@@ -1,0 +1,103 @@
+{
+  "type": "object",
+  "required": [
+    "specCreated",
+    "difficulty",
+    "reuseSP",
+    "needsConfirm",
+    "menuName",
+    "spNames",
+    "asisFile",
+    "tsxPath",
+    "backendSkip",
+    "backendSkipReason",
+    "userCondCount",
+    "userCondRows",
+    "asisSpNames",
+    "spPairs"
+  ],
+  "properties": {
+    "specCreated": {
+      "type": "boolean",
+      "description": "SPEC 파일을 실제로 생성·저장 완료했으면 true"
+    },
+    "difficulty": {
+      "type": "integer",
+      "description": "MIGRATE_LOG에 기록한 페이지 난이도(1~5)와 동일한 값"
+    },
+    "reuseSP": {
+      "type": "boolean",
+      "description": "인상/판단이 아니라 **실제 grep 결과**로 보고: 생성한 SPEC 파일에 grep -lE \"신규 생성 금지|기존.*SP.*호출|이미 DB에 존재\" 를 실행해 매칭되면 true (산문 게이트 트리거와 동일 정규식)"
+    },
+    "needsConfirm": {
+      "type": "boolean",
+      "description": "인상/판단이 아니라 **실제 grep 결과**로 보고: 생성한 SPEC 파일에 grep -lE \"확인 필요|추정 금지|재확인\" 를 실행해 매칭되면 true (산문 게이트 트리거와 동일 정규식)"
+    },
+    "menuName": {
+      "type": "string",
+      "description": "SPEC의 화면명. 추출 실패 시 빈 문자열"
+    },
+    "spNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "SPEC 확정 TOBE SP명 전체 목록 (없으면 빈 배열)"
+    },
+    "asisFile": {
+      "type": "string",
+      "description": "상세 분석한 ASIS .aspx 파일의 전체 경로 (.aspx 포함)"
+    },
+    "tsxPath": {
+      "type": "string",
+      "description": "Phase 2b가 생성할 TSX 페이지 전체 경로 (SPEC TOBE 프론트 루트 + pages/{SubModule}/{TOBE_ID}.tsx)"
+    },
+    "backendSkip": {
+      "type": "boolean",
+      "description": "SPEC에 '## 백엔드 생성 여부: 생략 (출력전용)' 을 기재했으면 true — 그리드/저장/삭제가 전혀 없는 출력전용 페이지이고 리포트 파라미터가 전부 클라이언트에서 안전하게 조합 가능한 경우만. 일반 페이지 및 BuildReportPayload 경량 패턴은 false (경량 패턴은 백엔드 4파일을 생성하되 SP만 없음 — Phase2a가 그대로 처리)"
+    },
+    "backendSkipReason": {
+      "type": "string",
+      "description": "backendSkip 판단 근거 한 줄 (SPEC 기재 내용과 동일). backendSkip=false면 빈 문자열"
+    },
+    "userCondCount": {
+      "type": "integer",
+      "description": "인상/판단이 아니라 **실제 grep 결과**로 보고: phase1/quick-ref.md \"권한·사용자조건 분기표 형식\"의 수집 grep을 상세 분석한 ASIS .aspx.cs·.aspx 에 실행해 나온 줄 수 (주석 줄 제외). 0이면 0"
+    },
+    "userCondRows": {
+      "type": "integer",
+      "description": "SPEC `### 권한·사용자조건 분기표` 표의 데이터 행 수 (헤더·구분선 제외). 섹션이 \"없음 (grep 0건)\"이면 0, 섹션 자체가 없으면 -1"
+    },
+    "asisSpNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "요청 SUBPAGE의 ASIS가 호출하는 ASIS SP명 전체 (SPEC `### SP 목록`의 ASIS 칸, 스키마 접두 없이 이름만). 인라인 SQL만 있으면 빈 배열"
+    },
+    "spPairs": {
+      "type": "array",
+      "description": "SPEC '### SP 목록' 의 행별 (ASIS SP, TOBE SP) 쌍. 스키마 접두 없이. ASIS 가 인라인 SQL 이면 asis=''. '목록 미사용' 행은 제외",
+      "items": {
+        "type": "object",
+        "properties": {
+          "asis": {
+            "type": "string"
+          },
+          "tobe": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "description": "조회|저장|삭제|엑셀|출력|처리"
+          }
+        },
+        "required": [
+          "asis",
+          "tobe",
+          "role"
+        ]
+      }
+    }
+  }
+}

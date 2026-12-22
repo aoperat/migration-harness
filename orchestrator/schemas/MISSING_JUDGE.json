@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "required": ["missing", "dynamicSqlSps"],
+  "properties": {
+    "missing": {
+      "type": "array",
+      "description": "본문 확인까지 마친 진짜 미존재 객체만 (별칭·CTE·테이블변수·다른 스키마에 실재하는 것은 제외). 없으면 빈 배열",
+      "items": {
+        "type": "object",
+        "required": ["object", "kind", "referencedBy", "usage"],
+        "properties": {
+          "object": {"type": "string", "description": "참조 이름 그대로 (db.schema 접두가 있으면 포함, 예: appdb0.tga202m)"},
+          "kind": {"type": "string", "enum": ["table", "proc", "function", "external-db", "unknown"], "description": "external-db = 다른 DB/스키마(inhousebank·ekpApproval*·appsms 등)가 이 DB 서버에 없어 확인 불가 — 운영엔 있을 수 있으므로 차단하지 않고 보고만"},
+          "referencedBy": {"type": "string", "description": "이 객체를 참조하는 SP명"},
+          "usage": {"type": "string", "description": "본문에서의 쓰임 한 줄 (예: \"FROM tke217d a join … — Etc3 변경내역 엑셀\")"}
+        }
+      }
+    },
+    "dynamicSqlSps": {"type": "array", "items": {"type": "string"}, "description": "exec(@sql)/sp_executesql 동적 SQL이 있어 의존성 뷰로 검사되지 않는 부분이 있는 SP명"}
+  }
+}

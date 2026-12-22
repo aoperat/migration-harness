@@ -1,0 +1,76 @@
+# migrate-asis 경로 설정
+
+> 경로를 변경할 때는 **이 파일만** 수정한다. 나머지 커맨드 파일은 건드리지 않는다.
+
+---
+
+## 사용 방법
+
+이 파일을 `config.md`로 복사한 후 본인 PC 경로에 맞게 수정하세요.
+
+```bash
+# Windows
+copy config.md.example config.md
+```
+
+---
+
+## 경로 설정
+
+| 변수 | 값 |
+|---|---|
+| WORKSPACE_ROOT | C:\{본인경로}\ACME.AI2026 |
+| COMMANDS_ROOT | C:\{본인경로}\ACME.AI2026\.claude\commands\migrate-asis |
+| TOBE_ROOT | C:\{본인경로}\LegacySolution2026\LegacySolution2026 |
+| ASIS_2024_ROOT | C:\{본인경로}\LegacySolution2024 |
+| ASIS_2015_ROOT | C:\{본인경로}\LegacySolution2015 |
+| SPECS_ROOT | C:\{본인경로}\ACME.AI2026\specs |
+| LOGS_ROOT | C:\{본인경로}\ACME.AI2026\migrate-logs |
+| FIX_LOGS_ROOT | C:\{본인경로}\ACME.AI2026\fix-logs |
+| DB_PATH | C:\{본인경로}\ACME.AI2026\state\migration.db |
+
+## 단계별 실행 제어 (on/off)
+
+> `true` = 실행, `false` = 건너뜀. 기본값은 모두 `false`다 (값이 없으면 건너뜀).
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| STEP5_BUILD_ENABLED | false | Step 5 — dotnet 빌드 검증 실행 여부 |
+| STEP7_SERVER_RESTART_ENABLED | false | Step 7 — 백엔드/프론트엔드 서버 재시작 실행 여부 |
+| STEP7_PLAYWRIGHT_ENABLED | false | Step 7 — Playwright 기능 검증 실행 여부 |
+| SPEC_VERIFY_ENABLED | true | Phase 1.5 — SPEC 적대적 게이트 (이 변수만 기본 true). 트리거(난이도 3↑·기존SP재사용·확인필요) 해당 시에만 실행 |
+| VERIFY_AFTER_MIGRATE | false | Step 4.7 — 본류 생성·갭스캔 완료 후 verifier-core(ASIS↔생성코드 적대 검증)를 자동 1회 실행. **Phase 3은 SPEC 상대 채점이라 못 잡는 ASIS 누락·오변환·SP규칙 위반을 본류에서 차단.** true 시 페이지당 토큰↑(~600k). 2차검증 on/off 는 VERIFIER_ADVERSARIAL 를 따름 |
+
+## 하네스 모드 (Workflow 코어)
+
+| 변수 | 값 | 설명 |
+|---|---|---|
+| USE_HARNESS | false | true → Phase 1~3.4-bis를 Workflow 코어(.claude/workflows/migrate-asis-core.js)로 실행. false → 기존 산문 경로(현행 그대로) |
+| USE_VERIFIER_HARNESS | false | true → migrate-asis-verifier 의 Step 1~3(경로해석·5차원 병렬검증·판정종합)을 Workflow 코어(.claude/workflows/verifier-core.js)로 실행. false → 기존 산문 경로 |
+| VERIFIER_ADVERSARIAL | false | true → 검증 코어가 Critical/High 결함을 적대적 2차검증으로 허위양성 필터링(토큰↑). USE_VERIFIER_HARNESS=true 일 때만 의미 |
+| VERIFY_AUTOFIX | true | true → **Step 4.7 검증에서 확정된 결함을 같은 실행에서 자동 수정**(Triage 분류 → 수정 → 독립 재검증 1회). 수정 대상은 Critical/High 전건 + Triage가 `mechanical`(기계적·저위험)로 판정한 Low. 업무판단·기배포 SP 본문·공유 부모 파일·후속 Step 입력은 자동 제외되어 보고만 된다. VERIFY_AFTER_MIGRATE=true 일 때만 의미. **단독 `/migrate-asis-verifier` 에는 적용되지 않는다**(단독 검증은 자동수정 금지 원칙 유지) |
+| VERIFY_AUTOFIX_LOW | true | true → 위 자동수정에 `mechanical` Low 를 포함. false → Critical/High 만 수정하고 Low 는 전부 보고만 |
+| ORPHAN_INTERRUPT | false | 도달성 orphan 시 interrupt(true) / 경고만(false) |
+| TOBE_AUTO_SYNC | true | preflight 에서 tools/tobe-sync.py 자동 실행(받기 전용, 받으면 dotnet restore). false 면 경고만 (GC-060) |
+| SP_EXEC_COMPARE_ENABLED | true | Phase 3 뒤 ASIS↔TOBE SP 실행 동치 비교(tools/sp-exec-compare.py, BEGIN TRAN…ROLLBACK). false 면 상태표 ⏭ (GC-062) |
+| STEP6_REGISTER_ENABLED | true | post 구간 register 노드 — taa005m 프로그램 등록 + EE001U 권한(형식A·MAIN 만, 기등록이면 권한만 보강) (GC-061) |
+| USE_VERIFY_FIX_HARNESS | false | true → Step 3.4(scan.sh)·3.5(LSP)의 "검출→수정→재검출" 루프를 Workflow 코어(.claude/workflows/verify-fix-core.js)로 실행(재시도 횟수 코드 고정). false → 기존 산문 경로. 빌드(Step5)·Playwright(Step7)는 부수효과가 커서 산문 유지 |
+
+## 설명
+
+| 변수 | 설명 |
+|---|---|
+| WORKSPACE_ROOT | 이 메타 저장소 루트. SQLite DB·tools 스크립트 호출 기준 |
+| COMMANDS_ROOT | migrate-asis 커맨드 파일들이 위치한 디렉토리 |
+| TOBE_ROOT | TOBE 프로젝트 루트 (실제 TOBE 소스코드 위치) |
+| ASIS_2024_ROOT | ASIS 2024 소스 루트 (2024 버전 우선 탐색) |
+| ASIS_2015_ROOT | ASIS 2015 소스 루트 (2024에 없을 때 fallback) |
+| SPECS_ROOT | SPEC 파일 저장 디렉토리 (스킬 저장소 내 관리) |
+| LOGS_ROOT | 마이그레이션 로그 저장 디렉토리 (스킬 저장소 내 관리) |
+| FIX_LOGS_ROOT | 수정 요청 로그 저장 디렉토리 (스킬 저장소 내 관리) |
+| STEP5_BUILD_ENABLED | false 설정 시 Step 5 전체 건너뜀, 로그에 "건너뜀(비활성)" 기록 |
+| STEP7_SERVER_RESTART_ENABLED | false 설정 시 서버 재시작 건너뜀 (Playwright는 현재 서버 상태로 진행) |
+| STEP7_PLAYWRIGHT_ENABLED | false 설정 시 Step 7 전체 건너뜀, 로그에 "건너뜀(비활성)" 기록 |
+| SPEC_VERIFY_ENABLED | Phase 1과 Phase 2 사이에 fresh-context SPEC 게이트 실행. ASIS↔SPEC 누락·오단정 + 확정 TOBE SP 본문 의미 동치를 생성 전에 점검. Critical 발견 시 생성 중단. 기본 true (없으면 true로 처리) |
+| VERIFY_AUTOFIX | Step 4.7 결함을 사람이 매번 "수정해줘"라고 요청하지 않아도 같은 실행에서 고치게 한다. 수정 에이전트와 재검증 에이전트는 모두 fresh subagent 라 "생성=검증" 함정이 아니며, 수정 주장은 **독립 재검증자가 코드를 직접 열어 확인한 것만** 해소로 인정한다. 수정 후에도 잔존 결함이 있으면 중단하지 않고 보고 후 Step 5로 진행(빌드·등록은 별개 게이트) |
+| DB_PATH | SQLite 마이그레이션 DB 위치. tracker/known_issues/column_map/popup_registry/view_templates 저장 |

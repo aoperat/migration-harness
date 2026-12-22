@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "required": ["fixes", "notFixed"],
+  "properties": {
+    "fixes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["findingTitle", "specSection", "action"],
+        "properties": {
+          "findingTitle": {"type": "string", "description": "대응한 게이트 결함 title (원문 그대로)"},
+          "specSection": {"type": "string", "description": "수정한 SPEC 섹션 제목/위치"},
+          "action": {"type": "string", "description": "무엇을 어떻게 바꿨는지 한두 줄 (수정 전→후 요지)"}
+        }
+      }
+    },
+    "notFixed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["findingTitle", "reason"],
+        "properties": {
+          "findingTitle": {"type": "string"},
+          "reason": {"type": "string", "description": "수정하지 않은 사유 (예: SPEC이 정답 — 운영 SP 차이는 문서화로 대체)"}
+        }
+      }
+    }
+  }
+}

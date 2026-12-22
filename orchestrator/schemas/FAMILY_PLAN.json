@@ -1,0 +1,63 @@
+{
+  "type": "object",
+  "required": ["structure", "host", "children", "sharedFiles", "planWritten", "summary"],
+  "properties": {
+    "structure": {
+      "type": "string",
+      "enum": ["tab-host", "list-detail", "popup", "mixed", "independent"],
+      "description": "묶음 구조. tab-host=부모가 목록+탭바 호스트이고 자식이 탭 / list-detail=부모 목록에서 자식 화면으로 이동 / popup=자식이 부모가 여는 팝업 / mixed=여러 방식 혼합 / independent=서로 연결 없음"
+    },
+    "host": {
+      "type": "string",
+      "description": "자식을 여는 화면의 TOBE_ID (보통 부모)"
+    },
+    "children": {
+      "type": "array",
+      "description": "호스트를 뺀 구성원마다 한 항목",
+      "items": {
+        "type": "object",
+        "required": ["tobeId", "openedBy", "how", "params", "returns"],
+        "properties": {
+          "tobeId": {"type": "string"},
+          "openedBy": {"type": "string", "description": "이 화면을 여는 화면의 TOBE_ID (호스트 또는 다른 자식)"},
+          "how": {"type": "string", "enum": ["tab", "replaceWith", "openTab", "popup", "none"], "description": "여는 방식"},
+          "label": {"type": "string", "description": "탭 제목·버튼 문구 (ASIS 원문)"},
+          "params": {
+            "type": "array",
+            "description": "여는 쪽이 넘기고 받는 쪽이 읽는 값 — 이름은 양쪽이 똑같이 쓸 camelCase",
+            "items": {
+              "type": "object",
+              "required": ["name", "from"],
+              "properties": {
+                "name": {"type": "string"},
+                "from": {"type": "string", "description": "여는 쪽에서 이 값의 출처 (예: 선택 행 mulpumNo 하이픈 제거)"},
+                "asis": {"type": "string", "description": "ASIS 쿼리스트링 이름"}
+              }
+            }
+          },
+          "returns": {"type": "string", "description": "닫기·목록 버튼 동작과 복귀 시 유지할 조회조건 (없으면 빈 문자열)"}
+        }
+      }
+    },
+    "sharedFiles": {
+      "type": "array",
+      "description": "두 구성원 이상이 쓰는 공용 파일(공용 팝업·공용 컴포넌트)과 그것을 만들 담당 구성원",
+      "items": {
+        "type": "object",
+        "required": ["path", "owner"],
+        "properties": {
+          "path": {"type": "string"},
+          "owner": {"type": "string", "description": "이 파일을 생성·수정할 구성원 TOBE_ID (나머지는 사용만)"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "openQuestions": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "수령팀이 정해 줘야 연결할 수 있는 것 (없으면 빈 배열)"
+    },
+    "planWritten": {"type": "boolean", "description": "연결 약속 문서를 지정 경로에 실제로 썼으면 true"},
+    "summary": {"type": "string"}
+  }
+}

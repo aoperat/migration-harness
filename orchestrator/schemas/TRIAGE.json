@@ -1,0 +1,59 @@
+{
+  "type": "object",
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "description": "입력 결함 목록과 **같은 개수·같은 index** 로 1:1 대응해야 한다",
+      "items": {
+        "type": "object",
+        "required": [
+          "index",
+          "fixable",
+          "reasonCode",
+          "reason"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "description": "입력 결함의 0-기반 index"
+          },
+          "fixable": {
+            "type": "boolean",
+            "description": "이 실행에서 자동 수정해도 안전하면 true"
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "artifact",
+              "mechanical",
+              "business",
+              "protected",
+              "pipeline",
+              "not-a-defect",
+              "ambiguous"
+            ],
+            "description": "artifact=산출물 코드 결함(수정 대상) / mechanical=기계적·저위험 Low(문자열·상수·표기) / business=업무 판단 필요 / protected=기배포 운영 SP 본문·공유 부모 파일 등 보호 대상 / pipeline=후속 Step 입력(빌드·등록·PW) / not-a-defect=차이 기록용·규칙 준수 결과 / ambiguous=근거 불충분"
+          },
+          "reason": {
+            "type": "string",
+            "description": "판정 근거 한두 줄"
+          },
+          "targetFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "수정해야 할 파일 전체경로. fixable=false 면 빈 배열"
+          },
+          "fixHint": {
+            "type": "string",
+            "description": "fixable=true 일 때 구체적 수정 지시(무엇을 무엇으로). 아니면 빈 문자열"
+          }
+        }
+      }
+    }
+  }
+}

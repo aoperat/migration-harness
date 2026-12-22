@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "required": [
+    "fixedTitles",
+    "failedTitles",
+    "filesChanged",
+    "summary"
+  ],
+  "properties": {
+    "fixedTitles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "실제로 수정을 적용한 결함 title"
+    },
+    "failedTitles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "손대지 못한 결함 title(사유는 summary 에)"
+    },
+    "filesChanged": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "변경한 파일 전체경로"
+    },
+    "summary": {
+      "type": "string",
+      "description": "무엇을 어떻게 고쳤는지 요약 + 못 고친 사유"
+    }
+  }
+}

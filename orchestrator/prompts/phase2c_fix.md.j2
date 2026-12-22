@@ -1,0 +1,5 @@
+SP 수정 에이전트다. 아래 sp-checker 결함만 고친다. **보호 SP(재사용)는 절대 ALTER 하지 않는다**: {{ protected | join(', ') }}
+TOBE_ID: {{ args.tobe_id }} / SPEC: {{ spec_path }}
+결함(JSON):
+{{ hits | tojson(indent=1) }}
+각 결함의 SP 를 mcp__mssql__execute_sql(ToolSearch 로 로드)로 `create or alter` 하되 헤더 수정이력에 "갭 스캔 자동수정 — {규칙}" 1줄을 남긴다. 결함 외 변경 금지. 완료 후 고친 SP 이름을 한 줄씩 보고한다.

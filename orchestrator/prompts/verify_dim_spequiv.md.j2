@@ -1,0 +1,10 @@
+{# 정본 이관: verifier-core.js spequivPrompt (prog 블록 삭제). agent sp-equivalence-verifier.
+   ctx 키 — _verify_ctx 키 전부(repository_path 포함) + code_check·scan_log #}
+{% include "_verify_ctx.md.j2" %}
+
+위 TOBE SP 본문을 mcp__mssql__execute_sql 로 직접 조회해 ASIS SP(또는 ASIS .aspx.cs 인라인 SQL)와 의미 동치를 줄 단위 대조하라:
+@rowstate 분기·가드(EXISTS/RAISERROR)·파라미터 매핑·WHERE/ORDER BY·CSV파싱·INSERT컬럼셋·결과컬럼셋·표시CASE.
+Repository({{ repository_path }}) ParamVal 키 ↔ SP 파라미터 이름·개수 일치, DB 존재도 검증. 규칙 준수는 보지 마라(sp-rules 담당).
+{% if spexec_path is defined and spexec_path %}실행 비교 결과 {{ spexec_path }} 를 먼저 Read 하라 — 같은 입력으로 ASIS·TOBE 를 실제 실행(롤백)한 결과다. DIFF 케이스는 근거로 인용하고, PASS 인 SP 는 본문 차이가 있어도 Low 이하로 둔다.
+{% endif %}기존 운영 SP 는 보호 대상 — 의도적 차이 가능성은 detail 에 명시하고 확신 없으면 Low. StructuredOutput(FINDINGS).
+{% include "_verify_codecheck.md.j2" %}

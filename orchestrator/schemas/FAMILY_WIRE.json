@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "required": ["wired", "unresolved", "filesChanged", "summary"],
+  "properties": {
+    "wired": {
+      "type": "array",
+      "description": "실제로 연결한 자식마다 한 항목",
+      "items": {
+        "type": "object",
+        "required": ["tobeId", "how"],
+        "properties": {
+          "tobeId": {"type": "string"},
+          "how": {"type": "string", "description": "어떻게 연결했는지 (예: VFB007.tsx 탭 3번 import+조건 렌더, mulpumNo 전달)"}
+        }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "description": "연결하지 못한 자식과 사유",
+      "items": {
+        "type": "object",
+        "required": ["tobeId", "reason"],
+        "properties": {
+          "tobeId": {"type": "string"},
+          "reason": {"type": "string"}
+        }
+      }
+    },
+    "filesChanged": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "변경한 파일 전체경로"
+    },
+    "paramMismatches": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "연결 약속과 실제 생성물이 달라서 맞춘 것 (없으면 빈 배열)"
+    },
+    "summary": {"type": "string"}
+  }
+}

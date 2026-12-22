@@ -1,0 +1,45 @@
+{# phase2a/phase2b 공통 꼬리: gateNote + missingNote + spSigNote (migrate-asis-core.js). 2a/2b 가 include 한다. #}
+{% if gate and gate.findings %}
+
+## SPEC 게이트 결과 (Phase 1.5 — 생성 시 반드시 반영)
+{{ gate.findings | tojson }}
+{% endif %}
+{% if missing.missing %}
+
+## 미존재 참조 객체 (GC-034 — 생성·치환 금지)
+ASIS SP가 참조하지만 DB에 없는 객체다. **CREATE TABLE 등으로 새로 만들거나, 이름이 비슷한 다른 테이블로 바꿔 쓰지 마라.**
+사람(PL) 결정: {{ missing_decision or '(미기재) → 원문 이름 그대로 유지' }}
+이 결정대로만 처리하고, 처리 내용을 마이그레이션 로그 "미존재 참조 객체" 절에 남긴다(Phase 3 전담).
+{% for m in missing.missing %}
+- {{ m.object }} ({{ m.kind }}) ← {{ m.referencedBy }}: {{ m.usage }}
+{% endfor %}
+{% endif %}
+{% if sp_sig.sps %}
+
+## SP 실측 시그니처 (GC-055 — DB 에서 방금 읽은 값, SPEC 산문보다 우선)
+- Repository 익명객체 키는 아래 params 와 **이름·개수 1:1** (=def 표시된 기본값 파라미터만 생략 가능). 없는 키 추가 금지.
+- DTO 속성은 columns 를 **전부** snake→Pascal 로(chamyeo_yeobu→ChamyeoYeobu), TS interface 는 camelCase 로 전부. 철자 임의 변경 금지(gyeyag≠gyeyak).
+- 타입은 columns 의 SQL 타입을 따른다: varchar/char→string, decimal/money→decimal(TS number), int→int(TS number), datetime→string.
+- rowstate 분기가 있는 SP 는 호출 메서드 역할에 맞는 **상수** 를 넘긴다(분기 목록 밖 값 금지). "다중 결과셋" 표시는 GetProcMultiTable.
+- 전체 JSON: {{ sp_sig.path }}
+{% for name, s in sp_sig.sps.items() %}
+
+### {{ name }}{% if not s.exists %} (DB 에 없음){% endif %}{% if s.uncertain %} ⚠ 결과 컬럼 타입 불명(본문 폴백) — SPEC 과 교차 확인{% endif %}
+
+- params({{ s.params | length }}): {% for p in s.params %}@{{ p.name }}:{{ p.type }}{% if p.has_default %}=def{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% if s.rowstates %}
+- @rowstate 분기: {{ s.rowstates | join(' / ') }} — 단일 역할 메서드는 상수로 고정
+{% endif %}
+{% if s.multiResult %}
+- 다중 결과셋 {{ s.selectCount }}개 → Repository 는 GetProcMultiTable
+{% endif %}
+- columns: {% for c in s.columns %}{{ c.name }}:{{ c.type or '?' }}{% if not loop.last %}, {% endif %}{% endfor %}
+{% if s.get('smells') %}
+- 확인 필요(smell): {% for sm in s.get('smells') %}[{{ sm.kind }}] {{ sm.detail }}{% if not loop.last %} / {% endif %}{% endfor %}
+
+  → 백엔드(2a)는 Repository 의 이 SP 호출 바로 위에 `// 확인 필요: <위 항목 요지>` 주석을 남긴다. 동작은 SPEC 대로 두고 임의로 바꾸지 않는다.
+{% endif %}
+
+{% endfor %}
+{% endif %}

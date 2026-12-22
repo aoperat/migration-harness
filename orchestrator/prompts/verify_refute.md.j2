@@ -1,0 +1,13 @@
+{# 정본 이관: verifier-core.js refutePrompt(f, dimKey). JS 와 같이 agent·model 미지정(runner 기본).
+   ctx 키 — args{tobe_id,asis_id}, asis_file, db_path, dim_key, f{severity,title,detail,evidence} #}
+너는 마이그레이션 검증 결함의 적대적 재검증자다. 아래 결함을 **반증하라**.
+기본값은 의심 — 기존 운영 SP 의도된 차이·SPEC↔ASIS↔구현 3자 불일치·기준 오지목 등 허위양성 가능성을 우선 검토한다.
+ASIS 원본·SP 본문(mssql)을 직접 확인해 결함이 실제로 기능에 영향을 주는지 검증한다. 확신 없으면 real=true(보수적으로 살림).
+
+검증 대상: {{ args.tobe_id }} / ASIS {{ args.asis_id }}
+ASIS: {{ asis_file }}(.cs) / DB_PATH: {{ db_path }} / 차원: {{ dim_key }}
+결함: [{{ f.severity }}] {{ f.title }}
+내용: {{ f.detail }}
+근거: {{ f.evidence }}
+
+StructuredOutput(VERDICT: real·confidence·reason)으로만 보고한다.

@@ -1,0 +1,51 @@
+id: tsx-hardcoded-alert-korean
+language: tsx
+severity: warning
+priority: 2
+kiLink: 없음 (core.md:47~84 관련)
+autoFix: false
+evidenceCount: 9건 이상 (2026-04-17 TOBE 실증, 전체 대비 0.19%)
+
+rule:
+  # 한글을 포함한 문자열 리터럴이 alert() 에 직접 전달되는 케이스
+  pattern: alert($MSG)
+constraints:
+  $MSG:
+    regex: '["\u0027].*[가-힣].*["\u0027]'
+
+note: |
+  UI 메시지는 getMsg(코드) 로 관리한다. 하드코드 한글 메시지는:
+    (a) 다국어 지원 불가
+    (b) 메시지 일관성 훼손
+    (c) 코드 리뷰에서 매번 재확인 필요
+  → getMsg 매핑 또는 viewAlert(getMsg('키'), 'success'|'error') 로 대체.
+
+  자동 fix 제공하지 않음 — 메시지 코드 선정은 수동 필요 (message catalog 조회).
+
+  근거:
+    - phase2b/rules/core.md:47~84 (메시지 규칙)
+    - docs/migration-improvement 실증 (Agent 2, 2026-04-17) — 9건 실존
+
+  대표 매치:
+    - VJD024.tsx:121   alert('기준회계년도를 입력 하십시오.');
+    - VJD025.tsx:137   alert('기준회계년도를 입력 하십시오.');
+    - VJD026.tsx:116   alert('기준회계년도를 입력 하십시오.');
+    - VDK006_03.tsx:85 alert('활용상태가 [불용]일 경우 선택할 수 없습니다.');
+    - VDK006_04.tsx:214 alert('거래선 정보가 없어 선택할 수 없습니다.');
+    - SHJ001.tsx:84,103 alert('생성하였습니다.'); alert('가상계좌 매핑작업이 완료되었습니다.');
+
+  제외:
+    - alert(getMsg('키')) — 이미 정상
+    - TEST04.tsx:161 alert('임시버튼1') — 테스트 코드
+    - BasePopup.tsx 등 프레임워크 내부 폴백 코드 — 룰 자체로 걸러지지 않으므로 수동 트리아지 필요
+
+mcpEquivalent:
+  search:
+    language: tsx
+    pattern: alert($MSG)
+    path: C:/AIWorkSpaces/Acme/LegacySolution2026/LegacySolution2026/80.Client
+
+grepFallback:
+  search:
+    pattern: "alert\\(['\"][가-힣]"
+    glob: "*.tsx"

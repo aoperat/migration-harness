@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": ["verdict", "critical", "high", "low", "findings"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["PASS", "FAIL"]},
+    "critical": {"type": "integer"},
+    "high": {"type": "integer"},
+    "low": {"type": "integer"},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "title", "detail", "recommendation"],
+        "properties": {
+          "severity": {"type": "string", "enum": ["Critical", "High", "Low"]},
+          "title": {"type": "string"},
+          "detail": {"type": "string", "description": "ASIS↔SPEC 불일치 근거 (코드 인용 포함)"},
+          "recommendation": {"type": "string", "description": "SPEC 수정 권고 (항목별)"}
+        }
+      }
+    }
+  }
+}

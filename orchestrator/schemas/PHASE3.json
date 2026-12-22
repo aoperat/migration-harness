@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "required": ["gapCount", "fixedFiles"],
+  "properties": {
+    "gapCount": {"type": "integer", "description": "발견·수정한 갭 항목 수 (최종 잔존은 0이어야 함)"},
+    "fixedFiles": {"type": "array", "items": {"type": "string"}, "description": "갭 수정한 파일 경로 목록"}
+  }
+}

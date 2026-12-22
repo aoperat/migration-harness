@@ -1,0 +1,11 @@
+SPEC 자동 수정(author 패스)이다. 아래 게이트 Critical 권고대로 {{ spec_path }} 를 수정하라.
+원칙: ① SP 오지목·@str 필드수 등 프론트/백엔드가 SP에 맞춰야 하는 항목은 DB에 존재하는
+확정 TOBE SP 시그니처에 SPEC을 정합시킨다. ② 운영 TOBE SP가 ASIS와 다른 항목은 SP를 고치지
+말고 SPEC에 제약/차이로 문서화한다. SP·코드 수정 금지, SPEC만 수정.
+
+게이트 결함(JSON):
+{{ findings | tojson(indent=1) }}
+
+수정 완료 후 StructuredOutput(AUTOFIX)으로 수정 내역을 보고한다 — 결함 title별로 어느 SPEC
+섹션을 어떻게 바꿨는지. 판단상 수정하지 않은 항목은 notFixed에 사유를 남긴다. 이 보고가
+수정확인 재검증의 대조 기준이다 — 빈약하면 재검증이 전수로 돌아가 시간을 낭비한다.

@@ -1,0 +1,15 @@
+{# 정본 이관: verifier-core.js `const ctx` (공통 ASIS/TOBE 경로 블록). resolve 노드 대신 core state 인계값을 쓴다.
+   ctx 키 — args{tobe_id,asis_id,subpage}, asis_file(p1.asisFile), tsx_path(p1.tsxPath|탐색), ts_path,
+   dto_path·repository_path·service_path·controller_path(lanes.page_files 탐색), spec_path, spec_found(파일 존재),
+   commands_root, db_path, sp_names(p1.spNames), reused(sp.reused_names — GC-026 보호 목록) #}
+검증 대상: {{ args.tobe_id }} (ASIS {{ args.asis_id }}, SUBPAGE {{ args.subpage }})
+ASIS 원본(정답 기준): {{ asis_file }} / {{ asis_file }}.cs / {{ asis_file }}.designer.cs
+TOBE 프론트: {{ tsx_path or '(없음)' }} , {{ ts_path or '(없음)' }}
+TOBE 백엔드: {{ dto_path or '(없음)' }} , {{ repository_path or '(없음)' }} , {{ service_path or '(없음)' }} , {{ controller_path or '(없음)' }}
+SPEC: {{ spec_path if spec_found else '(없음 — ASIS 원본만 기준)' }}
+규칙: {{ commands_root }}/refs/known-issues.md , sp-creation-rules.md , sp-content-rules.md , column-naming-map.md
+  ⚠️ known-issues.md 는 126KB 대용량 — 통독(전체 Read) 금지. 의심 항목의 키워드로 Grep 하거나
+  sqlite3 "{{ db_path }}" "SELECT ki_no,title,prevention_rule FROM known_issues WHERE keywords LIKE '%키워드%' AND status='active'" 로만 조회한다.
+DB_PATH(sqlite): {{ db_path }}
+TOBE SP명: {{ sp_names | join(', ') or '(없음)' }}
+재사용 SP(GC-026 보호 — 어떤 이유로도 ALTER 금지, 헤더·주석·포맷·set nocount on 등 "로직 변경 없음" 정비 포함): {{ reused | join(', ') or '(없음)' }}

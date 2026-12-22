@@ -1,0 +1,55 @@
+id: csharp-excuteproc-typo
+language: csharp
+severity: warning
+priority: 2
+kiLink: 없음 (신규 발굴)
+autoFix: false
+evidenceCount: 321건 호출 / 214개 파일 (2026-04-17 TOBE 실증)
+
+rule:
+  # 범위 주의: $OBJ 가 `_dapRepo` 이외의 객체에서도 매치됨 (의도적 — 향후 리팩터링 후 다른 DI 네임 대응).
+  # grepFallback 은 `_dapRepo.ExcuteProc` 만 잡으므로 두 방식 간 검출 범위가 다르다.
+  pattern: $OBJ.ExcuteProc($$$ARGS)
+
+note: |
+  IDapperRepository 메서드명에 ExcuteProc 오타가 **인터페이스 정의 자체에 존재**한다.
+  단순 call-site 치환은 불가 — 인터페이스/구현체/호출부 **동시 리팩터링** 필요.
+
+  ⚠️ 결정적 발견 (2026-04-17 poc-run-02.md):
+    - IDapperRepository.cs:88,97,107  — 인터페이스가 ExcuteProc 로 정의됨
+    - DapperRepository.cs:436,449,454 — 구현체 메서드명도 ExcuteProc
+    - 호출부 321건 (214 파일) — 모두 인터페이스 따라 ExcuteProc 사용 중
+
+  따라서 "오타 수정" 은 autoFix 대상이 아닌, **공유 라이브러리 리팩터링 작업**으로 승격.
+
+  근거: docs/migration-improvement 실증 (Agent 3 + poc-run-02, 2026-04-17)
+  대표 매치:
+    - SGM002_01Repository.cs:57   await _dapRepo.ExcuteProc("appdb1", "appdb1.차세대_...", ParamVal)
+    - SGM002Repository.cs:126      await _dapRepo.ExcuteProc(...)
+    - SGL005Repository.cs:30,65    await _dapRepo.ExcuteProc(...)
+    - STA001~005Repository.cs      await _dapRepo.ExcuteProc(...)
+    - SGK019Repository.cs:84       await _dapRepo.ExcuteProc(...)
+
+  **권고 절차** (별도 PR 로 처리):
+    1. 00.Common/acme.app.dac/IDapperRepository.cs — 메서드 선언을 ExecuteProc 로 rename
+       (기존 ExcuteProc 를 `[Obsolete]` 로 남겨 점진 마이그레이션 가능)
+    2. DapperRepository.cs — 구현부 rename, 기존 메서드는 오버로드로 남기고 새 메서드 위임
+    3. 신규 생성물은 ExecuteProc 사용 — 본 룰은 "신규 생성 시 오타 방지" 목적으로 유지
+    4. 점진 치환 완료 후 deprecated 메서드 제거
+
+  본 룰의 현재 역할: **"신규 코드에 오타 재확산 방지"** — 신규 생성된 Repository 에서
+  ExcuteProc 가 나타나면 경고. 기존 321건은 별도 정리 트랙.
+
+mcpEquivalent:
+  search:
+    language: csharp
+    pattern: $OBJ.ExcuteProc($$$ARGS)
+    path: C:/AIWorkSpaces/Acme/LegacySolution2026/LegacySolution2026
+  replace:
+    dryRun: true
+    replacement: $OBJ.ExecuteProc($$$ARGS)
+
+grepFallback:
+  search:
+    pattern: "_dapRepo\\.ExcuteProc"
+    glob: "*.cs"

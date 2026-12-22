@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "required": [
+    "real",
+    "reason"
+  ],
+  "properties": {
+    "real": {
+      "type": "boolean",
+      "description": "결함이 진짜면 true, 허위양성이면 false"
+    },
+    "confidence": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "description": "판단 근거 (반증 시도 결과)"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{# langgraph 신규 블록(JS 원문 없음): 코어가 이미 돌린 코드 검사 결과를 차원 프롬프트에 참고로 주입해 중복 지적을 줄인다.
+   ctx 키 — code_check{sig: None|{ran,stale,fail,ch,hits[str],more}, scan: None|{ran,pass,fail,critical_high,low}}, scan_log #}
+{% if code_check.smells %}
+
+## SP smell (코드 추출 — 실데이터·보안 확인 항목)
+sp-signature.py 가 SP 본문에서 기계적으로 뽑은 항목이다. **각 항목을 Low "확인 필요" finding 으로 반드시 남긴다**(이미 SPEC 이 다뤘으면 통과).
+{% for sm in code_check.smells %}
+- {{ sm.sp }} [{{ sm.kind }}] {{ sm.where }} — {{ sm.detail }}
+{% endfor %}
+{% endif %}
+{% if code_check.sig or code_check.scan %}
+
+## 코드 검사 결과 참고 (코어가 이미 실행 — 같은 항목을 다시 지적하지 말고, 이 결과가 놓친 결함에 집중하라)
+{% if code_check.scan %}
+{% if code_check.scan.ran %}
+- scan.sh(Phase 3): PASS {{ code_check.scan.pass }} / FAIL {{ code_check.scan.fail }} (Critical·High {{ code_check.scan.critical_high }} · Low {{ code_check.scan.low }}) — 상세 {{ scan_log }}
+{% else %}
+- scan.sh(Phase 3): 미실행/요약 없음 — scan 결과에 기대지 마라
+{% endif %}
+{% endif %}
+{% if code_check.sig %}
+{% if code_check.sig.ran %}
+- sig-compare(Repository↔SP↔TS 시그니처): FAIL {{ code_check.sig.fail }} (Critical·High {{ code_check.sig.ch }}){% if code_check.sig.stale %} — ⚠️ 이후 수정이 있어 결과가 오래됐을 수 있음{% endif %}
+
+{% for h in code_check.sig.hits %}
+  · {{ h }}
+{% endfor %}
+{% if code_check.sig.more %}
+  · … 외 {{ code_check.sig.more }}건
+{% endif %}
+{% else %}
+- sig-compare: 미검사(DB 미연결 등) — 시그니처 대조는 직접 수행하라
+{% endif %}
+{% endif %}
+{% endif %}

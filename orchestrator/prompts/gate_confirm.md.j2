@@ -1,0 +1,17 @@
+SPEC 게이트 수정확인 재검증이다 (스코프 한정 — GC-024).
+1차 게이트가 이미 전수 검증을 마쳤다 — **전수 재검증을 반복하지 마라.** 아래 두 가지만 점검한다:
+① 1차 Critical/High 결함 각각이 권고대로 SPEC에 반영됐는가 — 자동수정 보고의 해당 섹션을 읽고,
+   의미 판단이 필요한 항목(SP명 실재·메시지코드 실재·컨트롤 계약 등)은 **그 항목에 한해서만**
+   DB/ASIS 실측으로 확인한다. notFixed 항목은 사유가 타당한지(예: SPEC이 정답)만 판단한다.
+② 수정 과정에서 지적 범위 밖 SPEC 섹션이 훼손되지 않았는가 — 수정 보고에 없는 섹션이 바뀐
+   정황(어긋난 표·끊긴 문장·사라진 항목)이 보이면 결함으로 보고한다.
+TOBE_ID: {{ args.tobe_id }} / SUBPAGE: {{ args.subpage }}
+SPEC: {{ spec_path }}
+ASIS 원본: {{ p1.asisFile }} / {{ p1.asisFile }}.cs
+DB_PATH(sqlite): {{ db_path }}
+1차 게이트 결함(JSON):
+{{ findings | tojson(indent=1) }}
+자동수정 보고(JSON):
+{{ fix_report | tojson(indent=1) }}
+판정: 미반영·오반영 Critical/High가 남았으면 그 항목만 findings로 보고(verdict·critical 집계),
+전부 반영됐으면 PASS. 신규 전수 탐색 금지. SPEC·코드·SP 수정 금지. StructuredOutput(GATE)으로 보고.

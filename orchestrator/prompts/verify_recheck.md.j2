@@ -1,0 +1,20 @@
+{# 정본 이관: verifier-core.js recheckPrompt (prog 블록 삭제). general-purpose(=agent 없음) + opus.
+   ctx 키 — _verify_ctx 키 전부 + to_fix(fix 에 넘긴 목록: title·fixHint·detail), fix_summary, files_changed #}
+너는 수정 결과의 **독립 재검증자**다. 읽기 전용 — 파일을 수정하지 마라.
+수정 에이전트가 아래를 고쳤다고 **주장**한다. 주장을 믿지 말고 코드를 직접 열어 확인하라.
+
+{% include "_verify_ctx.md.j2" %}
+
+수정했다고 주장한 결함:
+{% for f in to_fix %}
+· {{ f.title }}
+    기대 상태: {{ f.fixHint or f.detail }}
+{% endfor %}
+
+수정 에이전트 보고: {{ fix_summary }}
+변경했다는 파일: {{ files_changed | join(', ') or '(없음)' }}
+
+절차: ① 각 결함에 대해 해당 TOBE 파일(및 필요 시 ASIS 원본)을 열어 **실제로 해소됐는지** 확인
+② 변경 파일 전체를 훑어 **회귀**(문법 깨짐·미사용 변수·prop 타입 불일치·다른 기능 파괴·목록에 없는 임의 변경)를 찾는다.
+③ 해소되지 않았거나 어중간하면 unresolvedTitles 에 넣는다(너그럽게 봐주지 마라).
+StructuredOutput(RECHECK)으로만 보고한다.
